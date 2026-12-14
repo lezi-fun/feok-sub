@@ -16,7 +16,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSiteConfigStore } from '../stores/siteConfig'
-import { DOCS_PATH, GITHUB_URL, TELEGRAM_GROUP_URL } from '../config/links'
+import { DOCS_PATH, GITHUB_URL } from '../config/links'
 
 const { t } = useI18n()
 const siteConfigStore = useSiteConfigStore()
@@ -28,7 +28,6 @@ const links = computed(() => [
   { to: '/status', label: t('shell.status') },
   { to: '/sponsor', label: t('sponsor.nav') },
   { href: GITHUB_URL, label: t('shell.github') },
-  { href: TELEGRAM_GROUP_URL, label: t('shell.telegram') },
   { to: '/acceptable-use', label: t('shell.acceptableUse') },
   { to: '/report', label: t('shell.reportAbuse') },
   { to: '/pages/terms-of-service', label: t('shell.terms') },

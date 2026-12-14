@@ -176,17 +176,6 @@
         <ArrowDown :size="13" aria-hidden="true" />
       </a>
 
-      <a
-        :href="telegramUrl"
-        target="_blank"
-        rel="noopener"
-        class="group absolute bottom-6 right-6 z-10 inline-flex items-center gap-2.5 rounded-full bg-y-text py-2.5 pl-3 pr-4 text-sm font-bold text-y-bg transition-shadow hover:shadow-[0_0_0_4px_rgb(62_230_180_/_0.25)]"
-      >
-        <span class="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-y-bg text-y-mint-text">
-          <Send :size="14" :stroke-width="2" aria-hidden="true" />
-        </span>
-        {{ $t('home2.telegramHelp') }}
-      </a>
     </section>
 
     <!-- Live numbers and built-in capabilities -->
@@ -230,7 +219,7 @@
         </article>
 
         <article data-reveal class="feature-card y-card flex flex-col gap-3 p-8" style="--reveal-delay: 70ms;" @pointermove="moveSpotlight">
-          <div class="text-[56px] font-extrabold leading-none tracking-[-0.05em] text-y-mint-text">$0</div>
+          <div class="text-[56px] font-extrabold leading-none tracking-[-0.05em] text-y-mint-text">100<span class="text-[28px] font-bold"> 能量/年</span></div>
           <h3 class="text-xl font-semibold tracking-[-0.01em] text-y-text">{{ $t('home2.fFreeTitle') }}</h3>
           <p class="text-y-muted">{{ $t('home2.fFreeDesc') }}</p>
         </article>
@@ -340,7 +329,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ArrowRight, ArrowUpRight, ArrowDown, Info, Zap, ShieldCheck, Code2, Send, CircleAlert, Globe2, Pause, Play } from 'lucide-vue-next'
+import { ChevronDown, ArrowRight, ArrowUpRight, ArrowDown, Info, Zap, ShieldCheck, Code2, CircleAlert, Globe2, Pause, Play } from 'lucide-vue-next'
 import HomeOrbit from '../components/HomeOrbit.vue'
 import HomePowerSource from '../components/HomePowerSource.vue'
 import { useHomeMotion } from '../composables/useHomeMotion'
@@ -349,7 +338,7 @@ import { useSiteConfigStore } from '../stores/siteConfig'
 import axios from '../utils/axios'
 import { useToast } from '../composables/useToast'
 import { useCurrency } from '../composables/useCurrency'
-import { GITHUB_URL, TELEGRAM_GROUP_URL, DOCS_PATH } from '../config/links'
+import { GITHUB_URL, DOCS_PATH } from '../config/links'
 
 const router = useRouter()
 const { t, locale } = useI18n()
@@ -361,7 +350,6 @@ const { homePage, hero, motionPaused, reducedMotion, motionEnabled, motionActive
   exampleNames, exampleName, toggleMotion, moveSpotlight } = useHomeMotion()
 
 const githubUrl = GITHUB_URL
-const telegramUrl = TELEGRAM_GROUP_URL
 const docsPath = DOCS_PATH
 
 const searchQuery = ref('')

@@ -73,7 +73,6 @@
           </p>
           <p>
             {{ $t('docs.needHelp') }}
-            <a :href="TELEGRAM_GROUP_URL" target="_blank" rel="noopener" class="font-medium text-y-mint-text hover:underline">{{ $t('docs.askTelegram') }}</a>
           </p>
         </div>
       </article>
@@ -103,7 +102,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import YLoader from '../components/brand/YLoader.vue'
 import { useDocsPages } from '../composables/useDocsPages'
-import { TELEGRAM_GROUP_URL, DOCS_PATH } from '../config/links'
+import { DOCS_PATH } from '../config/links'
 
 const route = useRoute()
 const { t, locale } = useI18n()
