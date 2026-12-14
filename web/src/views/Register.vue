@@ -9,10 +9,10 @@
     <YLoader v-if="configLoading" compact />
 
     <div v-else class="flex flex-col gap-4">
-      <template v-if="hasOAuth">
+      <template>
         <OAuthButtons :oauth="siteConfig.oauth" :api-base="apiBase" />
         <div
-          v-if="siteConfig.allow_password_register"
+          v-if="false"
           class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-y-faint"
           role="separator"
         >
@@ -22,7 +22,7 @@
         </div>
       </template>
 
-      <form v-if="siteConfig.allow_password_register" class="flex flex-col gap-3.5" @submit.prevent="handleRegister">
+      <form v-if="false" class="flex flex-col gap-3.5" @submit.prevent="handleRegister">
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-y-muted">{{ $t('register.username') }}</span>
           <input
@@ -90,10 +90,6 @@
         </button>
       </form>
 
-      <div v-else class="alert alert-warning py-3 text-sm">
-        <TriangleAlert :size="18" :stroke-width="1.5" class="shrink-0" />
-        <span>{{ $t('register.registrationDisabled') }}</span>
-      </div>
     </div>
 
     <template #footer>

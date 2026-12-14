@@ -7,16 +7,16 @@
     </template>
 
     <div class="flex flex-col gap-4">
-      <template v-if="hasOAuth">
+      <template>
         <OAuthButtons :oauth="siteConfigStore.oauth" :api-base="apiBase" />
-        <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-y-faint" role="separator">
+        <div v-if="showEmailLogin" class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-y-faint" role="separator">
           <span class="h-px flex-1 bg-y-line"></span>
           {{ $t('auth2.or') }}
           <span class="h-px flex-1 bg-y-line"></span>
         </div>
       </template>
 
-      <form class="flex flex-col gap-3.5" @submit.prevent="handleLogin">
+      <form v-if="showEmailLogin" class="flex flex-col gap-3.5" @submit.prevent="handleLogin">
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-y-muted">{{ $t('login.email') }}</span>
           <input
@@ -68,7 +68,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { CircleX } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useSiteConfigStore } from '../stores/siteConfig'
@@ -77,6 +77,9 @@ import OAuthButtons from '../components/ui/OAuthButtons.vue'
 import AuthLegal from '../components/auth/AuthLegal.vue'
 
 const router = useRouter()
+const route = useRoute()
+// 暂时只支持 NodeLoc 登录；管理员邮箱登录走 /login?admin=1 直达
+const showEmailLogin = computed(() => route.query.admin !== undefined)
 const authStore = useAuthStore()
 const siteConfigStore = useSiteConfigStore()
 const apiBase = import.meta.env.VITE_API_BASE_URL || ''
@@ -84,10 +87,6 @@ const apiBase = import.meta.env.VITE_API_BASE_URL || ''
 const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const exampleDomain = 'myproject.feok.uk'
 
-const hasOAuth = computed(() => {
-  const o = siteConfigStore.oauth
-  return o?.github || o?.google || o?.nodeloc
-})
 
 const form = ref({
   email: '',
