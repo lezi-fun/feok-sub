@@ -20,7 +20,7 @@ import { DOCS_PATH, GITHUB_URL, TELEGRAM_GROUP_URL } from '../config/links'
 
 const { t } = useI18n()
 const siteConfigStore = useSiteConfigStore()
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const year = new Date().getFullYear()
 
 const links = computed(() => [

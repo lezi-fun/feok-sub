@@ -22,7 +22,7 @@
           </a>
           <router-link :to="docsPath" class="power-docs btn btn-outline">{{ $t('home2.ctaDocs') }}</router-link>
         </div>
-        <p class="power-signature">Feok. Your dynamo.</p>
+        <p class="power-signature">乐子Domain，给你的项目一个名字。</p>
       </div>
     </div>
   </section>

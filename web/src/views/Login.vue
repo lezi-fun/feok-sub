@@ -81,7 +81,7 @@ const authStore = useAuthStore()
 const siteConfigStore = useSiteConfigStore()
 const apiBase = import.meta.env.VITE_API_BASE_URL || ''
 
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const exampleDomain = 'myproject.feok.uk'
 
 const hasOAuth = computed(() => {

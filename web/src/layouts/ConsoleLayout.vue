@@ -105,7 +105,7 @@ const siteConfigStore = useSiteConfigStore()
 
 const drawerOpen = ref(false)
 const user = computed(() => authStore.user)
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 
 onMounted(() => {

@@ -275,7 +275,7 @@
             </p>
           </section>
 
-          <!-- Feok DNS: records + DNSSEC -->
+          <!-- LeziDomain DNS: records + DNSSEC -->
           <template v-else>
             <DnsRecords :domain-id="activeDomain.id" @count="(n) => (recordCounts[activeDomain.id] = n)" />
             <DnssecCard :domain-id="activeDomain.id" />
@@ -1935,7 +1935,7 @@ const visibleScanPages = computed(() => {
 
 // Presentation helpers
 const authStore = useAuthStore()
-const siteName = computed(() => siteConfig.siteName || 'Feok')
+const siteName = computed(() => siteConfig.siteName || '乐子Domain')
 
 const domainQuota = computed(() => {
   const q = authStore.user?.domain_quota

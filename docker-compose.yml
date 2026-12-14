@@ -169,8 +169,8 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
 
       # 站点配置
-      SITE_NAME: ${SITE_NAME:-Feok}
-      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-免费二级域名分发}
+      SITE_NAME: ${SITE_NAME:-乐子Domain}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-二级域名分发}
 
       # 数据库配置（连接到 postgres 服务）
       DB_HOST: postgres

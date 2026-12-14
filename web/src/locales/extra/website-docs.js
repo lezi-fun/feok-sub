@@ -71,7 +71,7 @@ export default {
       welcome: '欢迎来到 {siteName}',
       loginSub: '登录后即可领取 {domain}',
       registerTitle: '创建你的 {siteName} 账号',
-      registerSub: '免费，无需信用卡。一分钟就能领取 {domain}。',
+      registerSub: '100 能量/年。一分钟就能领取 {domain}。',
       or: '或',
       continueGithub: '使用 GitHub 继续',
       continueGoogle: '使用 Google 继续',

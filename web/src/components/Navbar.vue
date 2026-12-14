@@ -93,7 +93,7 @@ const siteConfigStore = useSiteConfigStore()
 
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const user = computed(() => authStore.user)
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const mobileOpen = ref(false)
 
 const links = computed(() => [

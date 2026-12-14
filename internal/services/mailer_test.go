@@ -22,8 +22,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestBuildMessageEncodesSubjectAndBothParts(t *testing.T) {
-	subject := "[Feok] 验证你的邮箱地址 - 这是一个比较长的中文主题，用来测试折行是否正确处理"
-	raw, err := BuildMessage("Feok", "noreply@feok.uk", &Mail{
+	subject := "[乐子Domain] 验证你的邮箱地址 - 这是一个比较长的中文主题，用来测试折行是否正确处理"
+	raw, err := BuildMessage("LeziDomain", "noreply@feok.uk", &Mail{
 		To:      "user@example.com",
 		Subject: subject,
 		Text:    "纯文本 body",
@@ -44,7 +44,7 @@ func TestBuildMessageEncodesSubjectAndBothParts(t *testing.T) {
 	if err != nil || decoded != subject {
 		t.Fatalf("decoded subject = %q, %v; want %q", decoded, err, subject)
 	}
-	if got := msg.Header.Get("From"); got != `"Feok" <noreply@feok.uk>` {
+	if got := msg.Header.Get("From"); got != `"LeziDomain" <noreply@feok.uk>` {
 		t.Fatalf("From = %q", got)
 	}
 	if got := msg.Header.Get("To"); got != "<user@example.com>" {
@@ -96,17 +96,17 @@ func TestBuildMessageRejectsHeaderInjection(t *testing.T) {
 	}
 	for _, m := range cases {
 		m := m
-		if _, err := BuildMessage("Feok", "noreply@feok.uk", &m, time.Now()); err == nil {
+		if _, err := BuildMessage("LeziDomain", "noreply@feok.uk", &m, time.Now()); err == nil {
 			t.Errorf("BuildMessage(%q, %q) succeeded, want error", m.To, m.Subject)
 		}
 	}
-	if _, err := BuildMessage("Feok\r\nX: y", "noreply@feok.uk", &Mail{To: "a@b.co", Subject: "hi"}, time.Now()); err == nil {
+	if _, err := BuildMessage("LeziDomain\r\nX: y", "noreply@feok.uk", &Mail{To: "a@b.co", Subject: "hi"}, time.Now()); err == nil {
 		t.Error("expected error for CR/LF in sender name")
 	}
 }
 
 func TestBuildMessageReplyTo(t *testing.T) {
-	raw, err := BuildMessage("Feok", "noreply@feok.uk", &Mail{To: "support@feok.uk", ReplyTo: "ada@example.com", Subject: "hi"}, time.Now())
+	raw, err := BuildMessage("LeziDomain", "noreply@feok.uk", &Mail{To: "support@feok.uk", ReplyTo: "ada@example.com", Subject: "hi"}, time.Now())
 	if err != nil {
 		t.Fatalf("BuildMessage: %v", err)
 	}
@@ -117,14 +117,14 @@ func TestBuildMessageReplyTo(t *testing.T) {
 	if got := msg.Header.Get("Reply-To"); got != "<ada@example.com>" {
 		t.Fatalf("Reply-To = %q", got)
 	}
-	raw, _ = BuildMessage("Feok", "noreply@feok.uk", &Mail{To: "a@b.co", Subject: "hi"}, time.Now())
+	raw, _ = BuildMessage("LeziDomain", "noreply@feok.uk", &Mail{To: "a@b.co", Subject: "hi"}, time.Now())
 	if strings.Contains(string(raw), "Reply-To:") {
 		t.Fatal("Reply-To header written without a reply address")
 	}
 }
 
 func TestSMTPMailerSkipsWithoutHost(t *testing.T) {
-	s := NewSMTPMailer(&config.Config{SiteName: "Feok"})
+	s := NewSMTPMailer(&config.Config{SiteName: "LeziDomain"})
 	if err := s.Send(context.Background(), &Mail{To: "a@b.co", Subject: "x"}); err != nil {
 		t.Fatalf("Send without MAIL_HOST = %v, want nil", err)
 	}
@@ -140,7 +140,7 @@ func TestNormalizeLocale(t *testing.T) {
 
 func TestTemplatesEscapeUserValuesAndFollowLocale(t *testing.T) {
 	link := "https://feok.uk/verify-email?token=abc"
-	zh, err := VerifyEmailMail("zh-CN", "Feok", "a@b.co", `<script>alert(1)</script>`, link)
+	zh, err := VerifyEmailMail("zh-CN", "LeziDomain", "a@b.co", `<script>alert(1)</script>`, link)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestTemplatesEscapeUserValuesAndFollowLocale(t *testing.T) {
 		t.Fatal("button colours missing")
 	}
 
-	en, err := ResetPasswordMail("en-US", "Feok", "a@b.co", "bob", "https://feok.uk/reset-password?token=abc")
+	en, err := ResetPasswordMail("en-US", "LeziDomain", "a@b.co", "bob", "https://feok.uk/reset-password?token=abc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,14 +162,14 @@ func TestTemplatesEscapeUserValuesAndFollowLocale(t *testing.T) {
 		t.Fatalf("unexpected en-US mail: %q / %q", en.Subject, en.Text)
 	}
 
-	alert, err := AbuseAlertMail("Feok", "admin@b.co", AbuseAlert{
+	alert, err := AbuseAlertMail("LeziDomain", "admin@b.co", AbuseAlert{
 		ID: 7, Category: "phishing", Subdomain: "foo.loc.cc", Details: strings.Repeat("x", 3000) + "<b>",
 		CreatedAt: time.Now(), AdminURL: "https://feok.uk/admin/abuse-reports",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if alert.Subject != "[Feok] New abuse report #7: phishing · foo.loc.cc" {
+	if alert.Subject != "[LeziDomain] New abuse report #7: phishing · foo.loc.cc" {
 		t.Fatalf("alert subject = %q", alert.Subject)
 	}
 	if strings.Contains(alert.Text, strings.Repeat("x", 1001)) {

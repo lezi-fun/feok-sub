@@ -20,7 +20,7 @@ func newPartnerRouter(t *testing.T) (*gin.Engine, *PartnerApplicationHandler, *f
 		t.Fatalf("migrate: %v", err)
 	}
 	mailer, fake := syncMailer()
-	cfg := &config.Config{SiteName: "Feok", FrontendURL: "https://feok.uk/", SupportEmail: "support@feok.uk"}
+	cfg := &config.Config{SiteName: "LeziDomain", FrontendURL: "https://feok.uk/", SupportEmail: "support@feok.uk"}
 	h := NewPartnerApplicationHandler(db, nil, cfg, mailer)
 	r := gin.New()
 	r.Use(middleware.I18nMiddleware())

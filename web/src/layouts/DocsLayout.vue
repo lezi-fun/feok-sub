@@ -100,7 +100,7 @@ const siteConfigStore = useSiteConfigStore()
 const { groups, sidebarGroups, searchable, loading, failed, load } = useDocsPages()
 
 const isAuthenticated = computed(() => authStore.isAuthenticated)
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const policies = computed(() => sidebarGroups.value[sidebarGroups.value.length - 1])
 const menuOpen = ref(false)
 

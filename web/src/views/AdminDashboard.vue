@@ -56,7 +56,7 @@ const { t } = useI18n()
 const siteConfigStore = useSiteConfigStore()
 const { formatPrice } = useCurrency()
 
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 
 const stats = ref({
   total_users: 0,

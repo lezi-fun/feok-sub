@@ -186,7 +186,7 @@ import { ABUSE_EMAIL, SUPPORT_EMAIL } from '../config/links'
 const { t } = useI18n()
 const siteConfigStore = useSiteConfigStore()
 
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const abuseEmail = ABUSE_EMAIL
 const supportEmail = SUPPORT_EMAIL
 

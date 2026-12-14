@@ -72,7 +72,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 }
 
 func testConfig() *config.Config {
-	return &config.Config{SiteName: "Feok", FrontendURL: "https://feok.uk/"}
+	return &config.Config{SiteName: "LeziDomain", FrontendURL: "https://feok.uk/"}
 }
 
 func syncMailer() (*services.Mailer, *fakeSender) {
@@ -501,7 +501,7 @@ func TestAbuseReportAlertsActiveAdmins(t *testing.T) {
 	if len(sent) != 1 || sent[0].To != "admin@example.com" {
 		t.Fatalf("expected one alert to the active admin, got %+v", sent)
 	}
-	want := fmt.Sprintf("[Feok] New abuse report #%d: phishing · evil.loc.cc", stored.ID)
+	want := fmt.Sprintf("[LeziDomain] New abuse report #%d: phishing · evil.loc.cc", stored.ID)
 	if sent[0].Subject != want {
 		t.Fatalf("alert subject = %q, want %q", sent[0].Subject, want)
 	}

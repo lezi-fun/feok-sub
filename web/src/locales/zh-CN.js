@@ -49,7 +49,7 @@ export default {
     services: '服务',
     company: '公司',
     resources: '资源',
-    copyright: '© Feok. 保留所有权利。',
+    copyright: '© 乐子Domain. 保留所有权利。',
     description: '免费子域名分发平台'
   },
   home: {

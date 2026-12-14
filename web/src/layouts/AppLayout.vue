@@ -132,7 +132,7 @@ const siteConfigStore = useSiteConfigStore()
 
 const mobileOpen = ref(false)
 const user = computed(() => authStore.user)
-const siteName = computed(() => siteConfigStore.siteName || 'Feok')
+const siteName = computed(() => siteConfigStore.siteName || '乐子Domain')
 const showVerifyBanner = computed(() => authStore.isAuthenticated && user.value?.email_verified === false)
 const { resend, sending: resending, secondsLeft, disabled: resendDisabled } = useResendVerification()
 

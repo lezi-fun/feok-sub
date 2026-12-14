@@ -1,8 +1,8 @@
-# Feok — 免费二级域名分发
+# 乐子Domain — 二级域名分发
 
-Feok 是一个免费二级域名分发服务：注册账号后领取 `你的名字.feok.uk`，在面板里自助管理全部 DNS 记录（A / AAAA / CNAME / TXT / MX / SRV / CAA / NS 委派等），支持 DNSSEC、域名健康扫描与滥用举报。
+乐子Domain 是一个二级域名分发服务（100 能量/年、1000 能量终身，用 NodeLoc 能量支付）：注册账号后领取 `你的名字.feok.uk`，在面板里自助管理全部 DNS 记录（A / AAAA / CNAME / TXT / MX / SRV / CAA / NS 委派等），支持 DNSSEC、域名健康扫描与滥用举报。
 
-> 本项目基于 [nodeloc/yunamo](https://github.com/nodeloc/yunamo)（MIT 许可证）改造，保留原版权声明；品牌与默认配置改为 Feok / feok.uk，新增三节点 PowerDNS primary/secondary 同步（TSIG + autoprimary）与保留名黑名单。
+> 本项目基于 [nodeloc/yunamo](https://github.com/nodeloc/yunamo)（MIT 许可证）改造，保留原版权声明；品牌改为乐子Domain、默认后缀 feok.uk，新增三节点 PowerDNS primary/secondary 同步（TSIG + autoprimary）与保留名黑名单。
 
 ## 架构
 

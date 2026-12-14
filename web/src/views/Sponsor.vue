@@ -416,7 +416,7 @@ const shareSite = async () => {
   const url = window.location.origin + '/'
   if (navigator.share) {
     try {
-      await navigator.share({ title: siteConfigStore.siteName || 'Feok', text: t('sponsor.shareText'), url })
+      await navigator.share({ title: siteConfigStore.siteName || '乐子Domain', text: t('sponsor.shareText'), url })
       return
     } catch (err) {
       if (err?.name === 'AbortError') return

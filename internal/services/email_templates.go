@@ -147,14 +147,14 @@ func siteNameOrDefault(siteName string) string {
 	if s := strings.TrimSpace(siteName); s != "" {
 		return s
 	}
-	return "Feok"
+	return "乐子Domain"
 }
 
 func footerFor(locale, siteName string) string {
 	if locale == LocaleEnUS {
-		return siteName + " · Your dynamo"
+		return siteName + " · feok.uk"
 	}
-	return siteName + " · 你的动力源"
+	return siteName + " · feok.uk"
 }
 
 func renderMail(to, subject string, layout *emailLayout) (*Mail, error) {

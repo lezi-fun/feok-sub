@@ -9,7 +9,7 @@ export default {
       workspace: 'Workspace',
       adminArea: 'Admin',
       overview: 'Overview',
-      tagline: 'Feok, your dynamo. Free subdomains that put every idea online.',
+      tagline: 'LeziDomain — subdomains that put every idea online, 100 NL/year.',
       dnsRecords: 'DNS records',
       rights: 'All rights reserved.',
       mainNav: 'Main',
@@ -27,8 +27,8 @@ export default {
       privacy: 'Privacy',
       abuseReports: 'Abuse reports',    },
     footer: {
-      copyright: '© Feok. All rights reserved.',
-      description: '免费二级域名分发',
+      copyright: '© LeziDomain. All rights reserved.',
+      description: '二级域名分发',
     },
     notFound: {
       titleLead: 'Lost in',
@@ -47,7 +47,7 @@ export default {
       workspace: '工作区',
       adminArea: '管理',
       overview: '概览',
-      tagline: 'Feok，你的动力源。为开发者提供免费子域名，让每个想法都能上线。',
+      tagline: '乐子Domain，为开发者提供二级域名（100 能量/年），让每个想法都能上线。',
       dnsRecords: 'DNS 记录',
       rights: '保留所有权利。',
       mainNav: '主导航',
@@ -65,8 +65,8 @@ export default {
       privacy: '隐私政策',
       abuseReports: '滥用举报',    },
     footer: {
-      copyright: '© Feok. 保留所有权利。',
-      description: '你的动力源，从一个名字开始',
+      copyright: '© 乐子Domain. 保留所有权利。',
+      description: '你的项目，从一个名字开始',
     },
     notFound: {
       titleLead: '迷失在',
