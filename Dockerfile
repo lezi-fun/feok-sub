@@ -9,7 +9,8 @@ WORKDIR /app/web
 COPY web/package*.json ./
 
 # 安装依赖
-RUN npm ci
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+RUN npm ci --no-audit --no-fund --registry=$NPM_REGISTRY
 
 # 复制前端源码
 COPY web/ ./
