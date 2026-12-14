@@ -29,7 +29,7 @@ docker compose --profile powerdns up -d --build
 - 面板默认绑 `127.0.0.1:18000`（`APP_PORT` 可改），前面挂 nginx/Caddy 反代并签证书
 - PowerDNS 绑 53 端口（`DNS_BIND_IP` 可指定绑定 IP），API 只绑本机
 - 首个管理员：先在面板注册普通账号，再改库 `UPDATE users SET is_admin=TRUE WHERE email='你@邮箱';`
-- 管理员在后台添加根域名（如 `feok.uk`），勾选免费（IsFree）即开放免费领取，默认每人配额 2 个
+- 管理员在后台添加根域名（如 `feok.uk`），勾选免费（IsFree）即开放免费领取，默认每人配额 5 个；根域名也可设为付费（如 feok.uk 现行 100 NL/年、1000 NL 终身，经 NodeLoc 能量支付）
 - 最后到注册商把根域名 NS 委派到你的 NS 主机名并填 glue 记录
 
 ## 多节点 secondary 同步

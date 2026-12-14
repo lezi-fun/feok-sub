@@ -215,6 +215,7 @@ func (h *SettingHandler) GetPublicSiteConfig(c *gin.Context) {
 		"site_description":        h.cfg.SiteDescription,
 		"allow_password_register": allowRegister,
 		"currency_symbol":         currencySymbol,
+		"payment_configured":      h.cfg.Payment.NodelocPaymentID != "" && h.cfg.Payment.NodelocSecretKey != "",
 		"oauth": gin.H{
 			"github":  h.cfg.OAuth.GithubClientID != "",
 			"google":  h.cfg.OAuth.GoogleClientID != "",
@@ -263,8 +264,8 @@ func GetQuotaForLevel(db *gorm.DB, level string) int {
 	var setting models.SystemSetting
 	if err := db.Where("setting_key = ?", key).First(&setting).Error; err != nil {
 		defaults := map[string]int{
-			"normal":  2,
-			"basic":   3,
+			"normal":  5,
+			"basic":   5,
 			"member":  5,
 			"regular": 10,
 			"leader":  20,
@@ -272,12 +273,12 @@ func GetQuotaForLevel(db *gorm.DB, level string) int {
 		if v, ok := defaults[level]; ok {
 			return v
 		}
-		return 2
+		return 5
 	}
 
 	quota, err := strconv.Atoi(setting.SettingValue)
 	if err != nil {
-		return 2
+		return 5
 	}
 	return quota
 }

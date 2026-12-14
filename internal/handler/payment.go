@@ -46,6 +46,15 @@ func (h *PaymentHandler) InitiatePayment(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 		return
 	}
+	// 支付通道未配置时友好提示，避免调用 NodeLoc API 报错
+	if h.cfg.Payment.NodelocPaymentID == "" || h.cfg.Payment.NodelocSecretKey == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error": "支付通道尚未开通，请稍后再试",
+			"code":  "payment_not_configured",
+		})
+		return
+	}
+
 	orderID := c.Param("orderId")
 
 	// 获取订单

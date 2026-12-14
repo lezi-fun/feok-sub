@@ -135,7 +135,10 @@
             </p>
           </div>
           <div class="space-y-2 border-t border-y-line px-5 py-5">
-            <button type="button" class="btn btn-primary w-full" :disabled="creating || !priceInfo" @click="createOrderAndPay">
+            <div v-if="paymentUnavailable" class="alert alert-warning text-sm">
+              <span>{{ $t('uiUser.checkout.paymentNotConfigured') }}</span>
+            </div>
+            <button type="button" class="btn btn-primary w-full" :disabled="creating || !priceInfo || paymentUnavailable" @click="createOrderAndPay">
               <span v-if="creating" class="loading loading-spinner loading-sm"></span>
               <span v-else>{{ $t('uiUser.checkout.pay') }}</span>
             </button>
@@ -153,6 +156,7 @@ import { useI18n } from 'vue-i18n'
 import axios from '../utils/axios'
 import { useToast } from '../composables/useToast'
 import { useCurrency } from '../composables/useCurrency'
+import { useSiteConfigStore } from '../stores/siteConfig'
 import { ArrowLeft, Globe, CheckCircle2, XCircle } from 'lucide-vue-next'
 import PageHeader from '../components/ui/PageHeader.vue'
 import YLoader from '../components/brand/YLoader.vue'
@@ -162,6 +166,7 @@ const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
 const { formatPrice } = useCurrency()
+const siteConfigStore = useSiteConfigStore()
 
 const loading = ref(true)
 const calculating = ref(false)
@@ -175,6 +180,11 @@ const isLifetime = ref(false)
 const couponCode = ref('')
 const priceInfo = ref(null)
 const couponError = ref('')
+
+// 支付通道未开通且订单需付款时禁用支付（优惠码抵到 0 的订单仍可完成）
+const paymentUnavailable = computed(() =>
+  siteConfigStore.loaded && !siteConfigStore.paymentConfigured && (priceInfo.value?.final_price || 0) >= 0.01
+)
 
 const fullDomain = computed(() => {
   return rootDomain.value ? `${subdomain.value}.${rootDomain.value.domain}` : ''

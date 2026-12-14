@@ -181,6 +181,7 @@ export default {
         oneTime: 'One-time payment',
         perYear: '{price} per year',
         pay: 'Create order and pay',
+        paymentNotConfigured: 'Payment is not open yet. Please check back later.',
       },
     },
     dnsManagement: {
@@ -375,6 +376,7 @@ export default {
         oneTime: '一次性付款',
         perYear: '每年 {price}',
         pay: '创建订单并支付',
+        paymentNotConfigured: '支付通道尚未开通，请稍后再来。',
       },
     },
     dnsManagement: {

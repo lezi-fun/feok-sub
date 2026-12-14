@@ -22,7 +22,7 @@ type User struct {
 	IsVerified    bool           `gorm:"default:false" json:"is_verified"`
 	IsAdmin       bool           `gorm:"default:false" json:"is_admin"`
 	UserLevel     string         `gorm:"size:20;default:normal" json:"user_level"` // normal/basic/member/regular/leader
-	DomainQuota      int            `gorm:"default:2" json:"domain_quota"`
+	DomainQuota      int            `gorm:"default:5" json:"domain_quota"`
 	InviteCode       string         `gorm:"size:20;not null;uniqueIndex" json:"invite_code"`
 	InvitedBy        *uint          `json:"invited_by,omitempty"`
 	TotalInvites     int            `gorm:"default:0" json:"total_invites"`

@@ -8,6 +8,7 @@ export const useSiteConfigStore = defineStore('siteConfig', {
     oauth: {},
     allowPasswordRegister: true,
     currencySymbol: 'NL',
+    paymentConfigured: false,
     fossbilling: {
       enabled: false,
       url: '',
@@ -24,6 +25,7 @@ export const useSiteConfigStore = defineStore('siteConfig', {
         this.oauth = res.data.oauth || {}
         this.allowPasswordRegister = res.data.allow_password_register !== false
         this.currencySymbol = res.data.currency_symbol || 'NL'
+        this.paymentConfigured = res.data.payment_configured === true
         this.fossbilling = res.data.fossbilling || {
           enabled: false,
           url: '',
