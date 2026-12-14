@@ -15,9 +15,9 @@ Feok 是一个免费二级域名分发服务：注册账号后领取 `你的名�
 
 | NS | 节点 |
 |---|---|
-| alpha.feok.uk | primary |
-| bravo.feok.uk | secondary |
-| charlie.feok.uk | secondary |
+| alpha.ns.lezi.chat | primary |
+| bravo.ns.lezi.chat | secondary |
+| charlie.ns.lezi.chat | secondary |
 
 ## 快速部署（单机）
 
@@ -67,7 +67,7 @@ local-address=<本机公网IP>
 
 ```bash
 pdnsutil import-tsig-key feok-axfr hmac-sha256 '<密钥>'
-pdnsutil autoprimary add <primary IP> alpha.feok.uk
+pdnsutil autoprimary add <primary IP> alpha.ns.lezi.chat
 ```
 
 > 建议 primary 与 secondary 之间走内网/VPN（如 Tailscale）互通 AXFR/NOTIFY，`allow-axfr-ips` 只放行 secondary 的内网 IP。
