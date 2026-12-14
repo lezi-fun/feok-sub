@@ -7,7 +7,7 @@ Feok 是一个免费二级域名分发服务：注册账号后领取 `你的名�
 ## 架构
 
 - **后端**：Go（Gin + GORM），PostgreSQL + Redis
-- **前端**：Vue 3 + Vite + Tailwind，构建后由后端一并托管
+- **前端**：Vue 3 + Vite + Tailwind，构建产物由 nginx 静态托管，/api 反代后端
 - **DNS**：自建 PowerDNS Authoritative。每个被领取的子域名是一个独立 child zone，父 zone 写 NS 委派
 - **多节点**：一台 primary（面板只写它），其余 secondary 通过 AXFR + NOTIFY 自动同步全部 zone，新 zone 由 autoprimary 自动开通，TSIG 签名保护
 
