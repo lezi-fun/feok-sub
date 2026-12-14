@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="feok">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feok · 免费二级域名分发</title>
+    <meta name="description" content="Feok is your dynamo: claim a free subdomain like myproject.feok.uk and point it at any host. No credit card, no lock-in." />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <link rel="canonical" href="https://feok.uk/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Feok" />
+    <meta property="og:title" content="Feok · 免费二级域名分发" />
+    <meta property="og:description" content="Free subdomains that power every idea. Claim myproject.feok.uk and point it anywhere." />
+    <meta property="og:url" content="https://feok.uk/" />
+    <meta property="og:image" content="https://feok.uk/og-image-1200x630.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://feok.uk/og-image-1200x630.png" />
+    <link rel="preload" href="/fonts/Geist-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <script>
+      (function () {
+        try {
+          var light = localStorage.getItem('theme') === 'light'
+          document.documentElement.setAttribute('data-theme', light ? 'feok-light' : 'feok')
+          if (light) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f6f4')
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
