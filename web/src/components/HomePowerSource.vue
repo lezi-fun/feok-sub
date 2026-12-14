@@ -46,7 +46,7 @@ defineEmits(['claim', 'toggle-motion'])
 .power-visual { min-width: 0; position: relative; padding: 30px 0 48px; }
 .power-art { position: relative; isolation: isolate; }
 .power-motion-toggle { position: absolute; top: 16px; left: 20px; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; color: #9ab6ac; font-family: 'Geist Mono', monospace; font-size: 10px; border-radius: 999px; border: 1px solid rgb(136 197 177 / .15); background: rgb(10 17 15 / .3); transition: color .2s, border-color .2s; }
-.power-motion-toggle:hover:not(:disabled) { color: #bfffe9; border-color: rgb(62 230 180 / .4); }
+.power-motion-toggle:hover:not(:disabled) { color: #bfffe9; border-color: rgb(127 179 255 / .4); }
 .power-motion-toggle:disabled { cursor: default; }
 .power-caption { position: absolute; bottom: 39px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: center; gap: 9px; font-family: 'Geist Mono', monospace; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #91b2a5; }
 .power-caption > span { width: 4px; height: 4px; background: #75edc5; border-radius: 50%; }

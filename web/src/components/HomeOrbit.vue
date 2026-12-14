@@ -3,10 +3,10 @@
     <svg class="orbit-map" viewBox="0 0 1440 840" preserveAspectRatio="xMidYMid slice" fill="none">
       <defs>
         <linearGradient id="home-orbit-line" x1="80" y1="610" x2="1380" y2="350" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#3ee6b4" stop-opacity="0" />
-          <stop offset=".4" stop-color="#3ee6b4" stop-opacity=".3" />
+          <stop stop-color="#7fb3ff" stop-opacity="0" />
+          <stop offset=".4" stop-color="#7fb3ff" stop-opacity=".3" />
           <stop offset=".8" stop-color="#7ab8ff" stop-opacity=".25" />
-          <stop offset="1" stop-color="#3ee6b4" stop-opacity="0" />
+          <stop offset="1" stop-color="#7fb3ff" stop-opacity="0" />
         </linearGradient>
       </defs>
       <g stroke="url(#home-orbit-line)" stroke-width=".8">
@@ -45,7 +45,7 @@ const stars = [
 .signal-two { animation-duration: 22s; animation-delay: -9s; }
 .signal-three { animation-duration: 19s; animation-delay: -4s; }
 .orbit-star { animation: star-breathe 6s ease-in-out infinite; animation-delay: var(--star-delay); animation-play-state: paused; opacity: .35; }
-.horizon-halo { position: absolute; width: 38%; height: 12%; left: 60%; top: 58%; border-radius: 50%; background: radial-gradient(ellipse, rgb(62 230 180 / .12), transparent 70%); animation: horizon-breathe 8s ease-in-out infinite alternate; animation-play-state: paused; }
+.horizon-halo { position: absolute; width: 38%; height: 12%; left: 60%; top: 58%; border-radius: 50%; background: radial-gradient(ellipse, rgb(127 179 255 / .12), transparent 70%); animation: horizon-breathe 8s ease-in-out infinite alternate; animation-play-state: paused; }
 .orbit-active .orbit-signal,
 .orbit-active .orbit-star,
 .orbit-active .horizon-halo { animation-play-state: running; }

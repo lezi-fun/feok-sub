@@ -152,7 +152,7 @@ export function createEnergyCubeRenderer(canvas) {
       ctx.strokeStyle = front ? `rgba(195,255,233,${.15 + shine * .5})` : 'rgba(98,230,188,.08)'
       ctx.lineWidth = front ? .9 : .5
       ctx.save()
-      if (front) { ctx.shadowColor = '#3ee6b4'; ctx.shadowBlur = 8 }
+      if (front) { ctx.shadowColor = '#7fb3ff'; ctx.shadowBlur = 8 }
       ctx.stroke()
       ctx.restore()
       if (front) {

@@ -4,9 +4,9 @@
     <svg v-if="!ready" class="crystal-fallback" viewBox="0 0 520 520" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="energy-fallback-glass" x1="140" y1="130" x2="385" y2="385" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#c9ffe9" stop-opacity=".7" /><stop offset=".45" stop-color="#3ee6b4" stop-opacity=".45" /><stop offset="1" stop-color="#0b8f6a" stop-opacity=".45" />
+          <stop stop-color="#c9ffe9" stop-opacity=".7" /><stop offset=".45" stop-color="#7fb3ff" stop-opacity=".45" /><stop offset="1" stop-color="#0b8f6a" stop-opacity=".45" />
         </linearGradient>
-        <radialGradient id="energy-fallback-core"><stop stop-color="#c9ffe9" stop-opacity=".8" /><stop offset="1" stop-color="#3ee6b4" stop-opacity="0" /></radialGradient>
+        <radialGradient id="energy-fallback-core"><stop stop-color="#c9ffe9" stop-opacity=".8" /><stop offset="1" stop-color="#7fb3ff" stop-opacity="0" /></radialGradient>
       </defs>
       <path d="M264 66L357 188L340 319L254 448L173 314L163 191Z" fill="url(#energy-fallback-glass)" stroke="#bdffe4" stroke-opacity=".55" />
       <circle cx="260" cy="251" r="90" fill="url(#energy-fallback-core)" />
