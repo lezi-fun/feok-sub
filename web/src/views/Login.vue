@@ -7,14 +7,12 @@
     </template>
 
     <div class="flex flex-col gap-4">
-      <template>
         <OAuthButtons :oauth="siteConfigStore.oauth" :api-base="apiBase" />
         <div v-if="showEmailLogin" class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-y-faint" role="separator">
           <span class="h-px flex-1 bg-y-line"></span>
           {{ $t('auth2.or') }}
           <span class="h-px flex-1 bg-y-line"></span>
         </div>
-      </template>
 
       <form v-if="showEmailLogin" class="flex flex-col gap-3.5" @submit.prevent="handleLogin">
         <label class="flex flex-col gap-1.5">

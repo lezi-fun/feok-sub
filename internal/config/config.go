@@ -263,7 +263,7 @@ func setDefaults() {
 	viper.SetDefault("SITE_NAME", "乐子Domain")
 	viper.SetDefault("SITE_DESCRIPTION", "二级域名分发")
 	viper.SetDefault("FRONTEND_URL", "http://localhost:3001")
-	viper.SetDefault("SUPPORT_EMAIL", "support@feok.uk")
+	viper.SetDefault("SUPPORT_EMAIL", "support@lezi.chat")
 	viper.SetDefault("PAYMENT_CALLBACK_URL", fmt.Sprintf("http://localhost:%s/api/payments/callback", viper.GetString("PORT")))
 	viper.SetDefault("PAYMENT_TEST_MODE", false)
 

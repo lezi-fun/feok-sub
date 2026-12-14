@@ -9,7 +9,6 @@
     <YLoader v-if="configLoading" compact />
 
     <div v-else class="flex flex-col gap-4">
-      <template>
         <OAuthButtons :oauth="siteConfig.oauth" :api-base="apiBase" />
         <div
           v-if="false"
@@ -20,7 +19,6 @@
           {{ $t('auth2.or') }}
           <span class="h-px flex-1 bg-y-line"></span>
         </div>
-      </template>
 
       <form v-if="false" class="flex flex-col gap-3.5" @submit.prevent="handleRegister">
         <label class="flex flex-col gap-1.5">

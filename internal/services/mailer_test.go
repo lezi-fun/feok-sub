@@ -106,7 +106,7 @@ func TestBuildMessageRejectsHeaderInjection(t *testing.T) {
 }
 
 func TestBuildMessageReplyTo(t *testing.T) {
-	raw, err := BuildMessage("LeziDomain", "noreply@feok.uk", &Mail{To: "support@feok.uk", ReplyTo: "ada@example.com", Subject: "hi"}, time.Now())
+	raw, err := BuildMessage("LeziDomain", "noreply@feok.uk", &Mail{To: "support@lezi.chat", ReplyTo: "ada@example.com", Subject: "hi"}, time.Now())
 	if err != nil {
 		t.Fatalf("BuildMessage: %v", err)
 	}

@@ -20,7 +20,7 @@ func newPartnerRouter(t *testing.T) (*gin.Engine, *PartnerApplicationHandler, *f
 		t.Fatalf("migrate: %v", err)
 	}
 	mailer, fake := syncMailer()
-	cfg := &config.Config{SiteName: "LeziDomain", FrontendURL: "https://feok.uk/", SupportEmail: "support@feok.uk"}
+	cfg := &config.Config{SiteName: "LeziDomain", FrontendURL: "https://feok.uk/", SupportEmail: "support@lezi.chat"}
 	h := NewPartnerApplicationHandler(db, nil, cfg, mailer)
 	r := gin.New()
 	r.Use(middleware.I18nMiddleware())
@@ -63,7 +63,7 @@ func TestPartnerApplicationStoresAndEmailsSupport(t *testing.T) {
 		t.Fatalf("expected one support email, got %d", len(sent))
 	}
 	m := sent[0]
-	if m.To != "support@feok.uk" || m.ReplyTo != "ada@example.com" {
+	if m.To != "support@lezi.chat" || m.ReplyTo != "ada@example.com" {
 		t.Fatalf("To/Reply-To = %q / %q", m.To, m.ReplyTo)
 	}
 	if !strings.Contains(m.Subject, fmt.Sprintf("#%d", stored.ID)) || !strings.Contains(m.Subject, "Example Cloud") {

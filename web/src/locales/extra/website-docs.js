@@ -5,7 +5,7 @@ export default {
       welcome: 'Welcome to {siteName}',
       loginSub: 'Sign in to claim {domain}',
       registerTitle: 'Sign in to {siteName} with NodeLoc',
-      registerSub: 'Free, no credit card. Claim {domain} in a minute.',
+      registerSub: '100 energy/year. Claim {domain} in a minute.',
       or: 'or',
       continueGithub: 'Continue with GitHub',
       continueGoogle: 'Continue with Google',
