@@ -179,10 +179,10 @@
               <Info :size="14" :stroke-width="1.5" class="text-y-faint" />
             </button>
             <StatusDot v-else :tone="getStatusTone(activeDomain.status)" :label="statusLabel(activeDomain.status)" />
-            <StatusDot
-              :tone="activeDomain.dns_synced ? 'ok' : 'warn'"
-              :label="activeDomain.dns_synced ? $t('uiDomains.synced') : $t('uiDomains.notSynced')"
-            />
+            <StatusDot v-if="activeDomain.dns_synced" tone="ok" :label="$t('uiDomains.synced')" />
+            <span v-else class="inline-flex items-center gap-1.5 text-sm text-y-muted">
+              <span class="loading loading-spinner loading-xs"></span>{{ $t('uiDomains.notSynced') }}
+            </span>
             <span v-if="isExpiringSoon(activeDomain)" class="y-chip-warn !py-0 font-mono text-[11px]">
               {{ $t('uiDomains.daysLeft', { n: getDaysUntilExpiry(activeDomain.expires_at) }) }}
             </span>

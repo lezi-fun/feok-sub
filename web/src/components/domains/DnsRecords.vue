@@ -49,7 +49,7 @@
                 <td class="!py-1 !pr-4">
                   <div class="flex items-center justify-end gap-1">
                     <span v-if="!record.is_active" class="y-chip !py-0 text-[11px]">{{ $t('dnsManagement.inactive') }}</span>
-                    <span v-if="!record.synced_to_powerdns" class="y-chip-warn !py-0 text-[11px]">{{ $t('app2.records.pending') }}</span>
+                    <span v-if="!record.synced_to_powerdns && !record.sync_error" class="y-chip-warn inline-flex items-center gap-1.5 !py-0 text-[11px]"><span class="loading loading-spinner loading-xs"></span>{{ $t('app2.records.pending') }}</span>
                     <button
                       v-if="record.sync_error"
                       type="button"
@@ -118,7 +118,7 @@
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-y-faint">
               <span>{{ $t('app2.records.ttl') }} {{ formatTtl(record.ttl) }}</span>
               <span v-if="!record.is_active" class="y-chip !py-0 text-[11px]">{{ $t('dnsManagement.inactive') }}</span>
-              <span v-if="!record.synced_to_powerdns" class="y-chip-warn !py-0 text-[11px]">{{ $t('app2.records.pending') }}</span>
+              <span v-if="!record.synced_to_powerdns && !record.sync_error" class="y-chip-warn inline-flex items-center gap-1.5 !py-0 text-[11px]"><span class="loading loading-spinner loading-xs"></span>{{ $t('app2.records.pending') }}</span>
               <button v-if="record.sync_error" type="button" class="inline-flex items-center gap-1 text-y-danger-text" @click="showErrorDetails(record.sync_error)">
                 <AlertTriangle :size="14" :stroke-width="1.5" />
                 {{ $t('uiUser.dns.viewError') }}
