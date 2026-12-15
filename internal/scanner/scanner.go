@@ -405,13 +405,59 @@ func (s *Scanner) ScanPendingDomain(ctx context.Context, pending *models.Pending
 }
 
 // recordProfile 概括域名在数据库中的记录用途，用于判断健康检查该查什么。
-// 纯邮件（MX/TXT/SRV）或仅子记录的域名根域没有 A/AAAA/CNAME，
-// 不能因为根域 HTTP 不通就判死并触发自动删除。
+// 健康原则：必须有能连上一个真实服务器的有效记录。
+// 网站记录查 HTTP，邮件查 MX 目标连通，SRV 查目标端口；
+// 纯 TXT/CAA 等验证类记录不算在用，按空置计时。
+type srvTarget struct {
+	host string
+	port int
+}
+
 type recordProfile struct {
-	hasAny     bool // 有任意启用中的记录
-	hasSynced  bool // 有已同步到 PowerDNS 的记录
-	hasWebApex bool // @ 有 A/AAAA/CNAME/ALIAS
-	hasWebWWW  bool // www 有 A/AAAA/CNAME/ALIAS
+	hasAny      bool // 有任意启用中的记录
+	hasSynced   bool // 有已同步到 PowerDNS 的记录
+	hasWebApex  bool // @ 有 A/AAAA/CNAME/ALIAS
+	hasWebWWW   bool // www 有 A/AAAA/CNAME/ALIAS
+	subWebHosts []string
+	mxTargets   []string
+	srvTargets  []srvTarget
+}
+
+// parseMXTarget 从 MX 记录内容提取目标主机名（内容可能是纯主机名或 "10 host"）。
+// Null MX（"."）表示拒收邮件，不算有效邮件服务器。
+func parseMXTarget(content string) string {
+	fields := strings.Fields(strings.TrimSpace(content))
+	if len(fields) == 0 {
+		return ""
+	}
+	host := strings.TrimSuffix(fields[len(fields)-1], ".")
+	if host == "" || host == "." {
+		return ""
+	}
+	return host
+}
+
+// parseSRVTarget 解析 SRV 内容，兼容 "priority weight port target" 与 "weight port target"。
+func parseSRVTarget(content string) (srvTarget, bool) {
+	fields := strings.Fields(strings.TrimSpace(content))
+	var portStr, host string
+	switch {
+	case len(fields) >= 4:
+		portStr, host = fields[2], fields[3]
+	case len(fields) == 3:
+		portStr, host = fields[1], fields[2]
+	default:
+		return srvTarget{}, false
+	}
+	var port int
+	if _, err := fmt.Sscanf(portStr, "%d", &port); err != nil || port <= 0 || port > 65535 {
+		return srvTarget{}, false
+	}
+	host = strings.TrimSuffix(host, ".")
+	if host == "" || host == "." {
+		return srvTarget{}, false
+	}
+	return srvTarget{host: host, port: port}, true
 }
 
 func classifyRecords(records []models.DNSRecord) recordProfile {
@@ -424,13 +470,31 @@ func classifyRecords(records []models.DNSRecord) recordProfile {
 		if r.SyncedToPowerDNS {
 			p.hasSynced = true
 		}
+		name := strings.ToLower(strings.TrimSpace(r.Name))
 		switch strings.ToUpper(r.Type) {
 		case "A", "AAAA", "CNAME", "ALIAS":
-			switch strings.ToLower(strings.TrimSpace(r.Name)) {
+			switch name {
 			case "@", "":
 				p.hasWebApex = true
 			case "www":
 				p.hasWebWWW = true
+			default:
+				// _domainkey 等下划线验证记录不算网站；普通子域 A/CNAME 算指向服务器
+				if !strings.Contains(name, "._") && !strings.HasPrefix(name, "_") && r.SyncedToPowerDNS {
+					p.subWebHosts = append(p.subWebHosts, name)
+				}
+			}
+		case "MX":
+			if r.SyncedToPowerDNS {
+				if host := parseMXTarget(r.Content); host != "" {
+					p.mxTargets = append(p.mxTargets, host)
+				}
+			}
+		case "SRV":
+			if r.SyncedToPowerDNS {
+				if t, ok := parseSRVTarget(r.Content); ok {
+					p.srvTargets = append(p.srvTargets, t)
+				}
 			}
 		}
 	}
@@ -443,17 +507,100 @@ func (s *Scanner) domainRecordProfile(domainID uint) recordProfile {
 	return classifyRecords(records)
 }
 
-// hasNonWebDNSRecords 根域是否有 MX/TXT 记录（纯邮件等非网站用途）。
-// 自定义 NS 的域名数据库里没有记录，只能靠公网查询判断；
-// 不查 NS/SOA——每个委派 zone 都有，会让空域名也显得"有记录"。
-func hasNonWebDNSRecords(domain string) bool {
-	if mxs, err := net.LookupMX(domain); err == nil && len(mxs) > 0 {
-		return true
+// publicMXTargets 公网查询 MX 目标（自定义 NS 域名数据库里没有记录时用）。
+// 只认 MX——纯 TXT 不算在用。
+func publicMXTargets(domain string) []string {
+	mxs, err := net.LookupMX(domain)
+	if err != nil {
+		return nil
 	}
-	if txts, err := net.LookupTXT(domain); err == nil && len(txts) > 0 {
-		return true
+	var targets []string
+	for _, mx := range mxs {
+		if host := parseMXTarget(mx.Host); host != "" {
+			targets = append(targets, host)
+		}
+	}
+	return targets
+}
+
+type dialTarget struct {
+	host  string
+	ports []int
+}
+
+// dialAnyGuarded 并行尝试连接任一目标的任一端口，连上一个即成功。
+// 目标经 SSRF 过滤（不连内网/回环），单次超时 5 秒。
+func dialAnyGuarded(targets []dialTarget) bool {
+	type endpoint struct {
+		ip   net.IP
+		port int
+	}
+	var endpoints []endpoint
+	for _, t := range targets {
+		var ips []net.IP
+		if ip := net.ParseIP(t.host); ip != nil {
+			ips = []net.IP{ip}
+		} else {
+			resolved, err := net.LookupIP(t.host)
+			if err != nil {
+				continue
+			}
+			ips = resolved
+		}
+		for _, ip := range ips {
+			if blockedIP(ip) {
+				continue
+			}
+			for _, port := range t.ports {
+				endpoints = append(endpoints, endpoint{ip, port})
+			}
+		}
+	}
+	if len(endpoints) == 0 {
+		return false
+	}
+	if len(endpoints) > 24 {
+		endpoints = endpoints[:24]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	results := make(chan bool, len(endpoints))
+	for _, ep := range endpoints {
+		go func(ep endpoint) {
+			d := net.Dialer{Timeout: 5 * time.Second}
+			conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ep.ip.String(), fmt.Sprint(ep.port)))
+			if err == nil {
+				conn.Close()
+				results <- true
+				return
+			}
+			results <- false
+		}(ep)
+	}
+	for range endpoints {
+		if <-results {
+			return true
+		}
 	}
 	return false
+}
+
+// checkMailConnectivity 邮件服务器连通性：MX 目标任一邮件端口连通即健康。
+// ser916 出站 25 端口被云厂商封（实测），587 可通，故三端口任一即可。
+func checkMailConnectivity(mxTargets []string) bool {
+	var targets []dialTarget
+	for _, host := range mxTargets {
+		targets = append(targets, dialTarget{host: host, ports: []int{25, 587, 465}})
+	}
+	return dialAnyGuarded(targets)
+}
+
+func checkSRVConnectivity(srvTargets []srvTarget) bool {
+	var targets []dialTarget
+	for _, t := range srvTargets {
+		targets = append(targets, dialTarget{host: t.host, ports: []int{t.port}})
+	}
+	return dialAnyGuarded(targets)
 }
 
 // ScanDomain 扫描单个域名
@@ -466,15 +613,16 @@ func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
 	webHost := domain.FullDomain
 	var dnsStatus string
 	apexResolves := false
+	mxTargets := profile.mxTargets
 	if domain.Status == "suspended" {
 		ips, err := s.resolveSuspended(domain)
 		if err == nil && len(ips) > 0 {
 			dnsStatus = "success"
 			dialIP = ips[0]
 			apexResolves = true
-		} else if profile.hasAny {
-			// 无网站记录但有其他记录（纯邮件等）：不因根域无 A 判死，
-			// 恢复后下一轮公网检查再确认。
+		} else if checkMailConnectivity(mxTargets) || checkSRVConnectivity(profile.srvTargets) {
+			// 纯邮件/SRV 域名挂起期间解析被停，但目标服务器是外部的，
+			// 连通即视为已修复，恢复后下一轮公网检查再确认。
 			dnsStatus = "success"
 		} else {
 			dnsStatus = "failed"
@@ -483,25 +631,42 @@ func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
 		if _, err := net.LookupHost(domain.FullDomain); err == nil {
 			apexResolves = true
 		}
-		nonWeb := hasNonWebDNSRecords(domain.FullDomain)
-		if apexResolves || nonWeb || (profile.hasAny && profile.hasSynced) {
-			dnsStatus = "success"
-		} else {
-			dnsStatus = "failed"
-		}
-		// 只有 www 有网站记录时改查 www，不拿根域 HTTP 失败判死。
-		if !apexResolves && !profile.hasWebApex && profile.hasWebWWW {
-			webHost = "www." + domain.FullDomain
+		// 自定义 NS 域名数据库里没有记录，靠公网 MX 判断邮件用途
+		if len(mxTargets) == 0 {
+			mxTargets = publicMXTargets(domain.FullDomain)
 		}
 	}
 
-	// 是否需要做 HTTP/SSL 检查：有网站记录，或根域能解析到 IP（含自定义 NS）。
-	// 纯邮件/仅子记录域名跳过，状态记 skipped，不触发 suspend/delete 倒计时。
-	needsWebCheck := profile.hasWebApex || profile.hasWebWWW || apexResolves
-	nonWebActive := profile.hasAny || dnsStatus == "success"
-	skipWebCheck := !needsWebCheck && nonWebActive && domain.Status != "suspended"
-	if domain.Status == "suspended" && !needsWebCheck && profile.hasAny {
+	// 健康原则：必须连上一个真实服务器。
+	// 有网站记录（根域/www/子域）查 HTTP；否则查邮件/SRV 目标连通；
+	// 只有 TXT/CAA 等验证记录或无记录，按空置判失败计时。
+	needsWebCheck := profile.hasWebApex || profile.hasWebWWW || len(profile.subWebHosts) > 0 || apexResolves
+	skipWebCheck := false
+	if needsWebCheck {
+		switch {
+		case profile.hasWebApex || apexResolves:
+			webHost = domain.FullDomain
+		case profile.hasWebWWW:
+			webHost = "www." + domain.FullDomain
+		default:
+			webHost = profile.subWebHosts[0] + "." + domain.FullDomain
+		}
+		if domain.Status != "suspended" {
+			if _, err := net.LookupHost(webHost); err == nil {
+				dnsStatus = "success"
+			} else {
+				dnsStatus = "failed"
+			}
+		}
+	} else {
 		skipWebCheck = true
+		if domain.Status != "suspended" {
+			if checkMailConnectivity(mxTargets) || checkSRVConnectivity(profile.srvTargets) {
+				dnsStatus = "success"
+			} else {
+				dnsStatus = "failed"
+			}
+		}
 	}
 
 	dnsScan := &models.DomainScan{
