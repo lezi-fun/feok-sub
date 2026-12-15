@@ -75,3 +75,7 @@ backup_*
 # The frontend has a separate build context.
 web/
 web-next/
+
+web-next/node_modules/
+web-next/.next/
+web/node_modules/
