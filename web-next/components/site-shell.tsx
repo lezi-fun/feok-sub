@@ -10,6 +10,7 @@ import {
   Sun, X,
 } from 'lucide-react'
 import mark from '../public/brand/lezidomain-mark.png'
+import { dashboardHref } from '@/lib/api'
 import { Navigation } from './navigation'
 import { useUi } from './providers'
 
@@ -34,7 +35,7 @@ function AccountEntry() {
   const { t, session } = useUi()
   const pathname = usePathname()
   if (session?.signedIn) {
-    return <Link href="/dashboard" className="dashboard-entry">
+    return <Link href={dashboardHref} prefetch={false} className="dashboard-entry">
       <CircleUserRound size={18} strokeWidth={1.7} aria-hidden />{t('仪表盘', 'Dashboard')}
     </Link>
   }

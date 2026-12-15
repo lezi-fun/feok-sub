@@ -8,6 +8,7 @@ import {
   ShoppingCart, Ticket, User, Users, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from './providers'
+import { dashboardHref } from '@/lib/api'
 
 type Item = [string, string, string, LucideIcon]
 
@@ -42,7 +43,9 @@ export function Navigation({ mode }: { mode: 'workspace' | 'admin' | 'drawer' })
   const pathname = usePathname()
   const items = (list: Item[]) => list.map(([url, zh, en, Icon]) => {
     const current = pathname === url || (url !== '/admin' && pathname.startsWith(url + '/'))
-    return <Link key={url} href={url} aria-current={current ? 'page' : undefined}
+    const dashboard = url === '/dashboard'
+    return <Link key={url} href={dashboard ? dashboardHref : url} prefetch={dashboard ? false : null}
+      aria-current={current ? 'page' : undefined}
       className={mode === 'workspace' ? undefined : 'sheet-link'}>
       <Icon size={mode === 'workspace' ? 16 : 18} strokeWidth={1.7} aria-hidden />{t(zh, en)}
     </Link>

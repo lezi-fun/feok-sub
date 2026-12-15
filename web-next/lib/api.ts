@@ -78,9 +78,18 @@ export function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError && error.data.error ? error.data.error : fallback
 }
 
-export function localReturnPath(value: string | undefined | null, fallback = '/dashboard') {
+const uiVersion = process.env.NEXT_PUBLIC_FEOK_UI_VERSION || 'dev'
+export const dashboardHref = '/dashboard?v=' + encodeURIComponent(uiVersion)
+
+export function localReturnPath(value: string | undefined | null) {
   if (!value?.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\u0000-\u0020]/.test(value)) {
-    return fallback
+    return dashboardHref
+  }
+  // An older tab can leave an unversioned or previous-build return URL in sessionStorage.
+  if (/^\/dashboard\/?(?:[?#]|$)/.test(value)) {
+    const url = new URL(value, 'https://local.invalid')
+    url.searchParams.set('v', uiVersion)
+    return '/dashboard' + url.search + url.hash
   }
   return value
 }

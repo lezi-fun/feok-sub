@@ -85,7 +85,6 @@ export function Login({ next, admin, register, oauthError }: {
         body: { email: data.get('email'), password: data.get('password') },
       })
       await signIn(response.token)
-      router.replace(returnTo)
     } catch (failure) {
       setError(errorText(failure, t('登录失败，请检查登录信息。', 'Could not sign in. Check your credentials.')))
     } finally {
@@ -131,6 +130,7 @@ export function OAuthCallback() {
   const { signIn } = useUi()
   const router = useRouter()
   const pending = useRef<Promise<string> | null>(null)
+  const navigating = useRef(false)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -143,7 +143,11 @@ export function OAuthCallback() {
     }
     let mounted = true
     pending.current.then(
-      next => { if (mounted) router.replace(next) },
+      next => {
+        if (!mounted || navigating.current) return
+        navigating.current = true
+        router.replace(next)
+      },
       () => { if (mounted) setFailed(true) },
     )
     return () => { mounted = false }

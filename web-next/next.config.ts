@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { NextConfig } from 'next'
 
 function origin(value: string) {
@@ -9,21 +10,33 @@ function origin(value: string) {
 }
 
 const api = origin(process.env.FEOK_API_ORIGIN || 'http://127.0.0.1:18000')
+const noStore = [
+  { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+  { key: 'CDN-Cache-Control', value: 'no-store' },
+]
 const config: NextConfig = {
   output: 'standalone',
+  // A single version per build lets existing clients bypass pre-migration dashboard entries.
+  env: { NEXT_PUBLIC_FEOK_UI_VERSION: process.env.NEXT_DEPLOYMENT_ID || randomUUID().slice(0, 12) },
   turbopack: { root: process.cwd() },
   poweredByHeader: false,
   devIndicators: false,
   agentRules: false,
   experimental: { agentUpgrade: false },
   async headers() {
-    return [{
-      source: '/auth/callback',
-      headers: [
-        { key: 'Referrer-Policy', value: 'no-referrer' },
-        { key: 'Cache-Control', value: 'no-store' },
-      ],
-    }]
+    // Apply to both HTML and App Router requests. Keep fingerprinted assets immutable.
+    return [
+      {
+        source: '/:section(auth|login|register|forgot-password|reset-password|verify-email|dashboard|domains|pending-domains|checkout|payment|orders|coupons|invitations|profile|admin)/:path*',
+        headers: noStore,
+      },
+      { source: '/api/auth/:path*', headers: noStore },
+      { source: '/auth/callback', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+      {
+        source: '/:section(acceptable-use|announcements|docs|domain-health|report|sponsor|status)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],
+      },
+    ]
   },
   async rewrites() {
     return {

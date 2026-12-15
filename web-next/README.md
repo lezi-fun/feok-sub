@@ -35,8 +35,22 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_cache off;
     proxy_buffering off;
 }
 ```
 
 上线后检查首页、`/dashboard`、`/admin`、`/pages/documentation` 和 `/health`。管理员邮箱登录入口为 `/login?admin=1`。旧的 `/domains/<id>/dns` 链接会转到同一域名的管理页。用户仍可通过 `/domains?d=<id>` 定位具体域名。
+
+### 更新后仍出现旧版仪表盘
+
+部署新版前端后，清除 CDN 和反向代理中旧的页面及 RSC 缓存，包含 `/dashboard`、`/auth/callback`、工作区和后台各路径的查询参数变体。已经缓存的响应可能在过期前不会向源站获取新的缓存策略。建议只对 `/_next/static/` 开启长期缓存，页面和登录接口遵循源站的 `Cache-Control`，并保留查询参数和 `Vary`。
+
+仪表盘链接带有构建版本参数 `v`，旧登录流程保存的仪表盘地址会在回跳时更新。多实例部署应使用相同的构建产物，或在同一次发布的各个构建中统一设置 `NEXT_DEPLOYMENT_ID`。每次发布使用新值。
+
+在 `web-next` 目录分别检查源站和公开站点。以下检查只读页面响应头，无需登录。
+
+```bash
+node scripts/check-cache.mjs http://127.0.0.1:3001
+node scripts/check-cache.mjs https://feok.uk
+```
