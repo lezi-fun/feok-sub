@@ -252,9 +252,13 @@
             <dt><span class="y-tag">NS1</span></dt>
             <dd class="y-domain text-sm">{{ sysInfo.dns?.ns1 || '-' }}</dd>
           </div>
-          <div class="flex items-center gap-3 px-5 py-3.5">
+          <div class="flex items-center gap-3 border-b border-y-line px-5 py-3.5">
             <dt><span class="y-tag">NS2</span></dt>
             <dd class="y-domain text-sm">{{ sysInfo.dns?.ns2 || '-' }}</dd>
+          </div>
+          <div class="flex items-center gap-3 px-5 py-3.5">
+            <dt><span class="y-tag">NS3</span></dt>
+            <dd class="y-domain text-sm">{{ sysInfo.dns?.ns3 || '-' }}</dd>
           </div>
         </dl>
       </div>

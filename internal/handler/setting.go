@@ -142,6 +142,7 @@ func (h *SettingHandler) GetSystemInfo(c *gin.Context) {
 		"dns": gin.H{
 			"ns1": h.cfg.DNS.DefaultNS1,
 			"ns2": h.cfg.DNS.DefaultNS2,
+			"ns3": h.cfg.DNS.DefaultNS3,
 		},
 		"payment": gin.H{
 			"configured": h.cfg.Payment.NodelocPaymentID != "",

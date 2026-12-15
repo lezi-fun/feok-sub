@@ -239,7 +239,7 @@
               <Info :size="16" :stroke-width="1.5" class="mt-0.5 shrink-0 text-y-info" />
               <div class="min-w-0">
                 <p class="text-sm font-medium text-y-text">{{ $t('uiAdmin1.rootDomains.form.defaultNsTitle') }}</p>
-                <p class="mt-0.5 break-all font-mono text-xs text-y-muted">alpha.ns.lezi.chat, bravo.ns.lezi.chat</p>
+                <p class="mt-0.5 break-all font-mono text-xs text-y-muted">alpha.ns.lezi.chat, bravo.ns.lezi.chat, charlie.ns.lezi.chat</p>
               </div>
             </div>
 
