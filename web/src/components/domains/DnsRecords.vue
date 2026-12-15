@@ -313,7 +313,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw, Pencil, Trash2, AlertTriangle, Info, Copy, Check } from 'lucide-vue-next'
 import axios from '../../utils/axios'
@@ -376,6 +376,35 @@ const form = ref({
 // Selection can change while a request is in flight; only the newest response may land.
 let requestSeq = 0
 
+// 后端同步到 PowerDNS 是异步的（go syncRecordSetToPowerDNS），创建/修改后立刻拉取
+// 必然还是「待同步」。只要有记录未同步且无错误，就轮询刷新状态直到同步完成，
+// 最多约 30 秒，避免无限轮询；同步失败（sync_error）的不再轮询。
+const SYNC_POLL_INTERVAL_MS = 1500
+const SYNC_POLL_MAX_ATTEMPTS = 20
+let syncPollTimer = null
+let syncPollAttempts = 0
+
+const hasPendingSync = () => records.value.some((r) => !r.synced_to_powerdns && !r.sync_error)
+
+const stopSyncPolling = () => {
+  if (syncPollTimer) {
+    clearTimeout(syncPollTimer)
+    syncPollTimer = null
+  }
+}
+
+const scheduleSyncPolling = () => {
+  stopSyncPolling()
+  if (!hasPendingSync() || syncPollAttempts >= SYNC_POLL_MAX_ATTEMPTS) return
+  syncPollTimer = setTimeout(async () => {
+    syncPollTimer = null
+    syncPollAttempts += 1
+    await fetchRecords()
+  }, SYNC_POLL_INTERVAL_MS)
+}
+
+onBeforeUnmount(stopSyncPolling)
+
 const fetchRecords = async () => {
   const seq = ++requestSeq
   const id = props.domainId
@@ -384,6 +413,7 @@ const fetchRecords = async () => {
     if (seq !== requestSeq) return
     records.value = response.data.records || []
     emit('count', records.value.length)
+    scheduleSyncPolling()
   } catch (error) {
     if (seq === requestSeq) console.error('Failed to fetch DNS records:', error)
   } finally {
@@ -394,6 +424,8 @@ const fetchRecords = async () => {
 watch(
   () => props.domainId,
   () => {
+    stopSyncPolling()
+    syncPollAttempts = 0
     records.value = []
     loading.value = true
     addForm.value = emptyAddForm(addForm.value.type)
@@ -433,6 +465,7 @@ const addRecord = async () => {
     })
     toast.success(t('dnsManagement.recordAdded'))
     addForm.value = emptyAddForm(addForm.value.type)
+    syncPollAttempts = 0
     await fetchRecords()
   } catch (error) {
     toast.error(error.response?.data?.error || t('dnsManagement.operationFailed'))
@@ -447,6 +480,7 @@ const handleSubmit = async () => {
     await axios.put(`/api/dns/${props.domainId}/records/${editingRecord.value.id}`, form.value)
     toast.success(t('dnsManagement.recordUpdated'))
     closeModal()
+    syncPollAttempts = 0
     await fetchRecords()
   } catch (error) {
     toast.error(error.response?.data?.error || t('dnsManagement.operationFailed'))
@@ -473,6 +507,7 @@ const confirmDelete = async (record) => {
     try {
       await axios.delete(`/api/dns/${props.domainId}/records/${record.id}`)
       toast.success(t('dnsManagement.recordDeleted'))
+      syncPollAttempts = 0
       await fetchRecords()
     } catch (error) {
       toast.error(error.response?.data?.error || t('dnsManagement.operationFailed'))
