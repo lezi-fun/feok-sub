@@ -71,10 +71,37 @@ export function Providers({ children }: { children: ReactNode }) {
     const onStorage = (event: StorageEvent) => { if (event.key === 'token') refresh() }
     window.addEventListener(sessionExpired, refresh)
     window.addEventListener('storage', onStorage)
+
+    // iPad Safari can keep the old layout width after a window resize
+    // (Stage Manager / split view), leaving the page stuck narrow with
+    // empty space on the right. Force a reflow on resize, and if the
+    // layout viewport still disagrees with the window, reload once.
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined
+    const onResize = () => {
+      clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(() => {
+        document.documentElement.style.width = '100%'
+        void document.documentElement.offsetWidth
+        const layoutWidth = document.documentElement.clientWidth
+        if (Math.abs(layoutWidth - window.innerWidth) > 2) {
+          const last = Number(sessionStorage.getItem('feok-resize-reload') || 0)
+          if (Date.now() - last > 10000) {
+            sessionStorage.setItem('feok-resize-reload', String(Date.now()))
+            window.location.reload()
+          }
+        }
+      }, 300)
+    }
+    window.addEventListener('resize', onResize)
+    window.addEventListener('orientationchange', onResize)
+
     return () => {
       controller?.abort()
+      clearTimeout(resizeTimer)
       window.removeEventListener(sessionExpired, refresh)
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('orientationchange', onResize)
     }
   }, [])
 
