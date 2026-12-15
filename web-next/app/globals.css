@@ -35,9 +35,10 @@
   --danger: #96363a;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { width: 100%; }
+html { width: 100%; max-width: 100%; }
 body { margin: 0; width: 100%; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; background: var(--bg); color: var(--ink); font: 400 15px/1.6 var(--geist), system-ui, sans-serif; }
-main { flex: 1; min-width: 0; }
+main { flex: 1; min-width: 0; width: 100%; }
+.site-header, .site-footer { width: 100%; }
 h1, h2, h3, p, ul, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.22; letter-spacing: -.035em; }
 a { color: var(--accent); text-decoration: none; }
