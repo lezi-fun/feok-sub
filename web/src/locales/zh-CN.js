@@ -609,6 +609,7 @@ export default {
     unknown: '未知',
     online: '在线',
     offline: '离线',
+    skipped: '无网站记录',
     resolved: '已解析',
     failed: '失败',
     actionPending: '待处理',

@@ -404,23 +404,106 @@ func (s *Scanner) ScanPendingDomain(ctx context.Context, pending *models.Pending
 	return nil
 }
 
+// recordProfile 概括域名在数据库中的记录用途，用于判断健康检查该查什么。
+// 纯邮件（MX/TXT/SRV）或仅子记录的域名根域没有 A/AAAA/CNAME，
+// 不能因为根域 HTTP 不通就判死并触发自动删除。
+type recordProfile struct {
+	hasAny     bool // 有任意启用中的记录
+	hasSynced  bool // 有已同步到 PowerDNS 的记录
+	hasWebApex bool // @ 有 A/AAAA/CNAME/ALIAS
+	hasWebWWW  bool // www 有 A/AAAA/CNAME/ALIAS
+}
+
+func classifyRecords(records []models.DNSRecord) recordProfile {
+	var p recordProfile
+	for _, r := range records {
+		if !r.IsActive {
+			continue
+		}
+		p.hasAny = true
+		if r.SyncedToPowerDNS {
+			p.hasSynced = true
+		}
+		switch strings.ToUpper(r.Type) {
+		case "A", "AAAA", "CNAME", "ALIAS":
+			switch strings.ToLower(strings.TrimSpace(r.Name)) {
+			case "@", "":
+				p.hasWebApex = true
+			case "www":
+				p.hasWebWWW = true
+			}
+		}
+	}
+	return p
+}
+
+func (s *Scanner) domainRecordProfile(domainID uint) recordProfile {
+	var records []models.DNSRecord
+	s.db.Where("domain_id = ? AND is_active = ?", domainID, true).Find(&records)
+	return classifyRecords(records)
+}
+
+// hasNonWebDNSRecords 根域是否有 MX/TXT 记录（纯邮件等非网站用途）。
+// 自定义 NS 的域名数据库里没有记录，只能靠公网查询判断；
+// 不查 NS/SOA——每个委派 zone 都有，会让空域名也显得"有记录"。
+func hasNonWebDNSRecords(domain string) bool {
+	if mxs, err := net.LookupMX(domain); err == nil && len(mxs) > 0 {
+		return true
+	}
+	if txts, err := net.LookupTXT(domain); err == nil && len(txts) > 0 {
+		return true
+	}
+	return false
+}
+
 // ScanDomain 扫描单个域名
 func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
+	profile := s.domainRecordProfile(domain.ID)
+
 	// DNS 检查。挂起中的域名公网不可解析，改为根据数据库记录 / 用户自定义 NS
 	// 找到目标 IP，后续 HTTP/SSL 检查直接连该 IP，这样用户修好后仍能自动恢复。
 	dialIP := ""
+	webHost := domain.FullDomain
 	var dnsStatus string
+	apexResolves := false
 	if domain.Status == "suspended" {
 		ips, err := s.resolveSuspended(domain)
-		if err != nil {
-			dnsStatus = "failed"
-		} else {
+		if err == nil && len(ips) > 0 {
 			dnsStatus = "success"
 			dialIP = ips[0]
+			apexResolves = true
+		} else if profile.hasAny {
+			// 无网站记录但有其他记录（纯邮件等）：不因根域无 A 判死，
+			// 恢复后下一轮公网检查再确认。
+			dnsStatus = "success"
+		} else {
+			dnsStatus = "failed"
 		}
 	} else {
-		dnsStatus = s.checkDNS(domain.FullDomain)
+		if _, err := net.LookupHost(domain.FullDomain); err == nil {
+			apexResolves = true
+		}
+		nonWeb := hasNonWebDNSRecords(domain.FullDomain)
+		if apexResolves || nonWeb || (profile.hasAny && profile.hasSynced) {
+			dnsStatus = "success"
+		} else {
+			dnsStatus = "failed"
+		}
+		// 只有 www 有网站记录时改查 www，不拿根域 HTTP 失败判死。
+		if !apexResolves && !profile.hasWebApex && profile.hasWebWWW {
+			webHost = "www." + domain.FullDomain
+		}
 	}
+
+	// 是否需要做 HTTP/SSL 检查：有网站记录，或根域能解析到 IP（含自定义 NS）。
+	// 纯邮件/仅子记录域名跳过，状态记 skipped，不触发 suspend/delete 倒计时。
+	needsWebCheck := profile.hasWebApex || profile.hasWebWWW || apexResolves
+	nonWebActive := profile.hasAny || dnsStatus == "success"
+	skipWebCheck := !needsWebCheck && nonWebActive && domain.Status != "suspended"
+	if domain.Status == "suspended" && !needsWebCheck && profile.hasAny {
+		skipWebCheck = true
+	}
+
 	dnsScan := &models.DomainScan{
 		DomainID:  domain.ID,
 		ScanType:  "dns",
@@ -430,13 +513,23 @@ func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
 	s.db.Create(dnsScan)
 
 	// HTTP 检查
-	httpScan := s.checkHTTPAt(domain.FullDomain, dialIP)
+	var httpScan *models.DomainScan
+	if skipWebCheck {
+		httpScan = &models.DomainScan{ScanType: "http", Status: "skipped"}
+	} else {
+		httpScan = s.checkHTTPAt(webHost, dialIP)
+	}
 	httpScan.DomainID = domain.ID
 	httpScan.ScannedAt = timeutil.Now()
 	s.db.Create(httpScan)
 
 	// SSL 检查
-	sslScan := s.checkSSLAt(domain.FullDomain, dialIP)
+	var sslScan *models.DomainScan
+	if skipWebCheck {
+		sslScan = &models.DomainScan{ScanType: "ssl", Status: "skipped"}
+	} else {
+		sslScan = s.checkSSLAt(webHost, dialIP)
+	}
 	sslScan.DomainID = domain.ID
 	sslScan.ScannedAt = timeutil.Now()
 	s.db.Create(sslScan)
@@ -818,6 +911,10 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 	if httpStatus == "success" {
 		summary.HTTPStatus = "online"
 		summary.SuccessfulScans++
+	} else if httpStatus == "skipped" {
+		// 纯邮件/仅子记录域名不做 HTTP 检查，不算离线
+		summary.HTTPStatus = "skipped"
+		summary.SuccessfulScans++
 	} else {
 		summary.HTTPStatus = "offline"
 	}
@@ -854,7 +951,7 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 	// 计算整体健康状态
 	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
 		summary.OverallHealth = "degraded"
-	} else if summary.DNSStatus == "resolved" && summary.HTTPStatus == "online" {
+	} else if summary.DNSStatus == "resolved" && (summary.HTTPStatus == "online" || summary.HTTPStatus == "skipped") {
 		summary.OverallHealth = "healthy"
 	} else if summary.DNSStatus == "resolved" || summary.HTTPStatus == "online" {
 		summary.OverallHealth = "degraded"

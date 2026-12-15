@@ -609,6 +609,7 @@ export default {
     unknown: 'Unknown',
     online: 'Online',
     offline: 'Offline',
+    skipped: 'No web record',
     resolved: 'Resolved',
     failed: 'Failed',
     actionPending: 'Action Pending',
