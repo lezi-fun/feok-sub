@@ -55,3 +55,28 @@ cache-ttl=20
 - 旧的 AXFR secondary 配置、SQLite 库与 feok-reconcile 对账
   timer 已停用；回滚 = 恢复旧 pdns.conf（gsqlite3 + secondary）
   并重新启用对账 timer。见 docs/secondary-dns.md（历史方案）。
+
+## MariaDB 主从（2026-12-15 起）
+
+消除 alpha 单数据源风险：
+
+- alpha MariaDB（compose `pdns-db`，10.5）为主库：prod override
+  command 开 `--server-id=1 --log-bin --binlog-format=ROW
+  --gtid-strict-mode=ON --expire-logs-days=7`。写入仍只走 alpha
+  （面板 → PowerDNS API → 主库）。
+- bravo（MariaDB 10.6）/ charlie（10.11）各装本地 MariaDB 从库：
+  `server-id=2/3`、只绑 127.0.0.1、`read_only=ON`、
+  `replicate-ignore-db=mysql`（账号变更不复制，避免从库报错）、
+  `log_slave_updates=OFF`（防 GTID 乱序）。经 Tailscale 连主库
+  tailnet IP:13306，复制账号 `repl` 按节点 IP 授权、仅
+  REPLICATION SLAVE，密码存各机 `/root/.feok-repl-pass`（0600）。
+- bravo/charlie 的 pdns 改连本地从库（`gmysql-host=127.0.0.1`），
+  本地 `pdnsnode` 账号授权同前。alpha 宕机时两台仍完整应答已有
+  zone（含在线签名）；恢复后复制自动追平（GTID）。
+- 状态检查：从库 `SHOW SLAVE STATUS`（IO/SQL Running、
+  Seconds_Behind_Master）。种子/重建：主库
+  `mariadb-dump --single-transaction --master-data=1 pdns` 导入从库，
+  `RESET MASTER; SET GLOBAL gtid_slave_pos='<dump 时 GTID>';`
+  再 `CHANGE MASTER ... MASTER_USE_GTID=slave_pos`。
+- 备份：各机 `/root/feok-backup-20261215-replication/`。
+  回滚 = bravo/charlie pdns.conf 改回连 alpha 共享库并重启 pdns。
