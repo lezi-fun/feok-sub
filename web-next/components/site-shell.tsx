@@ -63,6 +63,7 @@ export function Footer() {
         <nav aria-label={t('页脚', 'Footer')}>
           <a href="/acceptable-use">{t('使用规则', 'Acceptable use')}</a>
           <a href="/report">{t('滥用举报', 'Report abuse')}</a>
+          <a href="mailto:support@lezi.chat">support@lezi.chat</a>
           <a href={repository}>GitHub <ArrowUpRight size={13} aria-hidden /></a>
         </nav>
       </div>

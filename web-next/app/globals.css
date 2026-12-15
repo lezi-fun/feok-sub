@@ -214,3 +214,20 @@ button:disabled, select:disabled, input:disabled { cursor: default; opacity: .65
   .record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-page { gap: 16px; }
 }
+
+.syncing { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; }
+.spin { animation: feok-spin 1s linear infinite; }
+@keyframes feok-spin { to { transform: rotate(360deg); } }
+.loading-shell { display: grid; place-items: center; min-height: 46vh; }
+.l-loader { filter: drop-shadow(0 0 10px rgb(46 155 255 / .55)) drop-shadow(0 0 18px rgb(46 230 168 / .35)); }
+.l-loader-track { stroke: rgb(127 179 255 / .18); }
+.l-loader-stroke { stroke-dasharray: 74; stroke-dashoffset: 74; animation: feok-l-draw 1.4s ease-in-out infinite; }
+@keyframes feok-l-draw {
+  0% { stroke-dashoffset: 74; opacity: .35; }
+  55% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: .25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin, .l-loader-stroke { animation: none; }
+  .l-loader-stroke { stroke-dashoffset: 0; opacity: 1; }
+}
