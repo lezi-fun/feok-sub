@@ -1,4 +1,9 @@
-# Secondary DNS 同步用户 zone
+# Secondary DNS 同步用户 zone（历史方案，已被在线签名取代）
+
+> 2026-12-15 起生产已改为三节点共享数据库在线签名，见
+> [online-signing.md](online-signing.md)。AXFR presigned secondary
+> 无法给 LUA 合成答案签名，DNSSEC + 根域 CNAME 会间歇 bogus，
+> 本页仅保留作回滚参考。
 
 面板为每个子域名创建独立的 delegated zone（父区里有 NS delegation）。
 要让 secondary 能回答这些 zone（尤其是根域 CNAME），注意两个坑：
