@@ -954,9 +954,11 @@ func (h *PaymentHandler) updateDomainNSRecordsInPowerDNS(domain *models.Domain, 
 		defaultNS := ensureCanonicalNS(h.cfg.DNS.DefaultNameservers())
 		if err := h.pdns.EnsureDelegatedZone(subdomainFQDN, rootDomain, defaultNS); err != nil {
 			fmt.Printf("Warning: Failed to create delegated zone for %s in PowerDNS: %v\n", subdomainFQDN, err)
+			markDomainDNSSyncFailed(h.db, domain.ID, err)
 			return
 		}
 		fmt.Printf("Ensured delegated zone for %s with default nameservers: %v\n", subdomainFQDN, defaultNS)
+		refreshDomainDNSSyncStatus(h.db, domain.ID)
 		return
 	}
 
@@ -973,7 +975,9 @@ func (h *PaymentHandler) updateDomainNSRecordsInPowerDNS(domain *models.Domain, 
 
 	if err := h.pdns.SetDelegation(rootDomain, subdomainFQDN, ensureCanonicalNS(nameservers)); err != nil {
 		fmt.Printf("Warning: Failed to set NS records for %s in PowerDNS: %v\n", subdomainFQDN, err)
+		markDomainDNSSyncFailed(h.db, domain.ID, err)
 	} else {
 		fmt.Printf("Updated NS records for %s with custom nameservers: %v\n", subdomainFQDN, nameservers)
+		refreshDomainDNSSyncStatus(h.db, domain.ID)
 	}
 }

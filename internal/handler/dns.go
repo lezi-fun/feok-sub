@@ -672,14 +672,34 @@ func (h *DNSHandler) syncRecordSetToPowerDNS(record *models.DNSRecord, domain *m
 	h.updateDomainSyncStatus(record.DomainID)
 }
 
-// updateDomainSyncStatus 更新域名的 DNS 同步状态
-func (h *DNSHandler) updateDomainSyncStatus(domainID uint) {
+// refreshDomainDNSSyncStatus 按未同步记录数重算域名 DNS 同步状态。
+// 没有记录的域名（zone 已建好）视为已同步——此前建域名时 dns_synced
+// 写死 false 且只有记录同步才更新，导致无记录域名永远显示「否」。
+func refreshDomainDNSSyncStatus(db *gorm.DB, domainID uint) {
 	var unsyncedCount int64
-	h.db.Model(&models.DNSRecord{}).Where("domain_id = ? AND is_active = ? AND synced_to_powerdns = ?",
+	db.Model(&models.DNSRecord{}).Where("domain_id = ? AND is_active = ? AND synced_to_powerdns = ?",
 		domainID, true, false).Count(&unsyncedCount)
 
-	h.db.Model(&models.Domain{}).Where("id = ?", domainID).
-		Update("dns_synced", unsyncedCount == 0)
+	db.Model(&models.Domain{}).Where("id = ?", domainID).
+		Updates(map[string]interface{}{
+			"dns_synced":     unsyncedCount == 0,
+			"dns_sync_error": nil,
+		})
+}
+
+// markDomainDNSSyncFailed 记录 zone/委派同步失败状态。
+func markDomainDNSSyncFailed(db *gorm.DB, domainID uint, err error) {
+	msg := err.Error()
+	db.Model(&models.Domain{}).Where("id = ?", domainID).
+		Updates(map[string]interface{}{
+			"dns_synced":     false,
+			"dns_sync_error": &msg,
+		})
+}
+
+// updateDomainSyncStatus 更新域名的 DNS 同步状态
+func (h *DNSHandler) updateDomainSyncStatus(domainID uint) {
+	refreshDomainDNSSyncStatus(h.db, domainID)
 }
 
 // deleteRecordFromPowerDNS 从 PowerDNS 删除记录（重新同步剩余记录）
