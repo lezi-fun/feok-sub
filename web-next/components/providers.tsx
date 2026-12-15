@@ -1,0 +1,117 @@
+'use client'
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { api, ApiError, sessionExpired, type Locale, type User } from '@/lib/api'
+import { useJson } from '@/lib/client'
+
+interface SiteConfig {
+  site_name?: string
+  currency_symbol?: string
+}
+
+interface Session {
+  signedIn: boolean
+  user?: User
+}
+
+interface Ui {
+  language: Locale
+  t: (zh: string, en: string) => string
+  setLanguage: (locale: Locale) => void
+  theme: 'dark' | 'light'
+  toggleTheme: () => void
+  siteName: string
+  currency: string
+  session?: Session
+  signIn: (token: string) => Promise<void>
+  signOut: () => void
+}
+
+const UiContext = createContext<Ui | null>(null)
+
+export function Providers({ children }: { children: ReactNode }) {
+  const [language, setLocale] = useState<Locale>('zh-CN')
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [session, setSession] = useState<Session>()
+  const { data: config } = useJson<SiteConfig>('/public/site-config')
+
+  useEffect(() => {
+    const savedLocale = localStorage.getItem('locale') === 'en-US' ? 'en-US' : 'zh-CN'
+    const savedTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+    document.documentElement.lang = savedLocale
+    document.documentElement.dataset.theme = savedTheme
+    setLocale(savedLocale)
+    setTheme(savedTheme)
+
+    let controller: AbortController | undefined
+    function refresh() {
+      controller?.abort()
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setSession({ signedIn: false })
+        return
+      }
+      controller = new AbortController()
+      const { signal } = controller
+      api<User>('/user/profile', { token, signal }).then(
+        user => { if (!signal.aborted && localStorage.getItem('token') === token) setSession({ signedIn: true, user }) },
+        error => {
+          if (signal.aborted || localStorage.getItem('token') !== token) return
+          if (error instanceof ApiError && error.status === 401) {
+            localStorage.removeItem('token')
+            setSession({ signedIn: false })
+          } else {
+            setSession({ signedIn: true })
+          }
+        },
+      )
+    }
+
+    refresh()
+    const onStorage = (event: StorageEvent) => { if (event.key === 'token') refresh() }
+    window.addEventListener(sessionExpired, refresh)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      controller?.abort()
+      window.removeEventListener(sessionExpired, refresh)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+
+  const value: Ui = {
+    language,
+    t: (zh, en) => language === 'zh-CN' ? zh : en,
+    setLanguage(locale) {
+      localStorage.setItem('locale', locale)
+      document.documentElement.lang = locale
+      setLocale(locale)
+    },
+    theme,
+    toggleTheme() {
+      const next = theme === 'dark' ? 'light' : 'dark'
+      localStorage.setItem('theme', next)
+      document.documentElement.dataset.theme = next
+      setTheme(next)
+    },
+    siteName: config?.site_name || '乐子Domain',
+    currency: config?.currency_symbol || 'NL',
+    session,
+    async signIn(token) {
+      const user = await api<User>('/user/profile', { token })
+      localStorage.setItem('token', token)
+      setSession({ signedIn: true, user })
+    },
+    signOut() {
+      localStorage.removeItem('token')
+      setSession({ signedIn: false })
+    },
+  }
+
+  return <UiContext.Provider value={value}>{children}</UiContext.Provider>
+}
+
+export function useUi() {
+  const context = useContext(UiContext)
+  if (!context) throw new Error('Providers is required.')
+  return context
+}

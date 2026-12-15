@@ -1,0 +1,86 @@
+export type Locale = 'zh-CN' | 'en-US'
+
+export interface User {
+  id: number
+  username: string
+  domain_quota: number
+  user_level: string
+  is_admin: boolean
+}
+
+export interface RootDomain {
+  id: number
+  domain: string
+  is_free: boolean
+  min_length: number
+  max_length: number
+  min_user_level?: string
+  price_per_year?: number
+  lifetime_price?: number
+}
+
+export interface Domain {
+  id: number
+  full_domain: string
+  status: string
+  expires_at: string
+  nameservers: string
+  use_default_nameservers: boolean
+  dns_synced: boolean
+}
+
+export const sessionExpired = 'feok-session-expired'
+
+export class ApiError extends Error {
+  constructor(public status: number, public data: { error?: string; requires_payment?: boolean }) {
+    super(data.error || `HTTP ${status}`)
+  }
+}
+
+export async function api<T>(
+  path: string,
+  options: {
+    method?: string
+    body?: unknown
+    token?: string
+    authenticated?: boolean
+    signal?: AbortSignal
+  } = {},
+): Promise<T> {
+  const storedToken = options.authenticated ? localStorage.getItem('token') : null
+  const token = options.token ?? storedToken
+  const headers = new Headers({
+    Accept: 'application/json',
+    'Accept-Language': localStorage.getItem('locale') || document.documentElement.lang || 'zh-CN',
+  })
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json')
+
+  const response = await fetch('/api' + path, {
+    method: options.method ?? 'GET',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers,
+    cache: 'no-store',
+    signal: options.signal,
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 401 && storedToken && storedToken === localStorage.getItem('token')) {
+      localStorage.removeItem('token')
+      window.dispatchEvent(new Event(sessionExpired))
+    }
+    throw new ApiError(response.status, data ?? {})
+  }
+  return data as T
+}
+
+export function errorText(error: unknown, fallback: string) {
+  return error instanceof ApiError && error.data.error ? error.data.error : fallback
+}
+
+export function localReturnPath(value: string | undefined | null, fallback = '/dashboard') {
+  if (!value?.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\u0000-\u0020]/.test(value)) {
+    return fallback
+  }
+  return value
+}

@@ -1,0 +1,42 @@
+import type { Metadata } from 'next'
+import localFont from 'next/font/local'
+import type { ReactNode } from 'react'
+import { Providers } from '@/components/providers'
+import { Footer, Header } from '@/components/site-shell'
+import './globals.css'
+
+const geist = localFont({
+  src: [
+    { path: '../../web/public/fonts/Geist-Regular.ttf', weight: '400' },
+    { path: '../../web/public/fonts/Geist-SemiBold.ttf', weight: '600' },
+    { path: '../../web/public/fonts/Geist-Black.ttf', weight: '800 900' },
+  ],
+  variable: '--geist',
+  display: 'swap',
+})
+
+const mono = localFont({
+  src: '../../web/public/fonts/GeistMono-Regular.ttf',
+  variable: '--geist-mono',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: { default: '乐子Domain', template: '%s · 乐子Domain' },
+  description: '查找你的二级域名，自助管理 DNS。',
+  icons: { icon: '/favicon.ico' },
+}
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="zh-CN" data-theme="dark">
+      <body className={`${geist.variable} ${mono.variable}`}>
+        <Providers>
+          <Header />
+          <main id="main-content">{children}</main>
+          <Footer />
+        </Providers>
+      </body>
+    </html>
+  )
+}
