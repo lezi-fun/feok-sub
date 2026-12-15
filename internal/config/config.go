@@ -267,9 +267,9 @@ func setDefaults() {
 	viper.SetDefault("PAYMENT_CALLBACK_URL", fmt.Sprintf("http://localhost:%s/api/payments/callback", viper.GetString("PORT")))
 	viper.SetDefault("PAYMENT_TEST_MODE", false)
 
-	viper.SetDefault("DEFAULT_NS1", "alpha.ns.lezi.chat")
-	viper.SetDefault("DEFAULT_NS2", "bravo.ns.lezi.chat")
-	viper.SetDefault("DEFAULT_NS3", "charlie.ns.lezi.chat")
+	viper.SetDefault("DEFAULT_NS1", "alpha.feok.uk")
+	viper.SetDefault("DEFAULT_NS2", "bravo.feok.uk")
+	viper.SetDefault("DEFAULT_NS3", "charlie.feok.uk")
 
 	viper.SetDefault("FOSSBILLING_ENABLED", false)
 	viper.SetDefault("CYBERPANEL_ENCRYPTION_KEY", "change-this-secret-key-32-chars!")

@@ -143,7 +143,7 @@ export function Domains({ selectedId }: { selectedId?: string }) {
             <div className="row domain-meta">
               <span>{t('到期日', 'Expires')} <b>{expiry(selected.expires_at, language)}</b></span>
               <span>{selected.use_default_nameservers
-                ? t('默认名称服务器：alpha.ns.lezi.chat、bravo.ns.lezi.chat、charlie.ns.lezi.chat', 'Default nameservers: alpha.ns.lezi.chat, bravo.ns.lezi.chat, charlie.ns.lezi.chat')
+                ? t('默认名称服务器：alpha.feok.uk、bravo.feok.uk、charlie.feok.uk', 'Default nameservers: alpha.feok.uk, bravo.feok.uk, charlie.feok.uk')
                 : t('自定义名称服务器', 'Custom nameservers')}</span>
             </div>
             <a className="legacy-link" href={`/domains?d=${selected.id}&legacy=1`}>

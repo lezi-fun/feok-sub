@@ -3,16 +3,16 @@ package handler
 import "testing"
 
 func TestSameNameserversIgnoresOrderCaseAndTrailingDot(t *testing.T) {
-	left := []string{"NS2.NODELOOK.COM.", "alpha.ns.lezi.chat"}
-	right := []string{"alpha.ns.lezi.chat.", "bravo.ns.lezi.chat."}
+	left := []string{"NS2.NODELOOK.COM.", "alpha.feok.uk"}
+	right := []string{"alpha.feok.uk.", "bravo.feok.uk."}
 	if !sameNameservers(left, right) {
 		t.Fatalf("sameNameservers(%v, %v) = false, want true", left, right)
 	}
 }
 
 func TestSameNameserversRejectsDifferentSet(t *testing.T) {
-	left := []string{"alpha.ns.lezi.chat", "ns3.nodelook.com"}
-	right := []string{"alpha.ns.lezi.chat", "bravo.ns.lezi.chat"}
+	left := []string{"alpha.feok.uk", "ns3.nodelook.com"}
+	right := []string{"alpha.feok.uk", "bravo.feok.uk"}
 	if sameNameservers(left, right) {
 		t.Fatalf("sameNameservers(%v, %v) = true, want false", left, right)
 	}

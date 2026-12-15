@@ -15,9 +15,9 @@
 
 | NS | 节点 |
 |---|---|
-| alpha.ns.lezi.chat | 面板写入 + 在线签名 |
-| bravo.ns.lezi.chat | 在线签名（共享库） |
-| charlie.ns.lezi.chat | 在线签名（共享库） |
+| alpha.feok.uk | 面板写入 + 在线签名 |
+| bravo.feok.uk | 在线签名（共享库） |
+| charlie.feok.uk | 在线签名（共享库） |
 
 ## 快速部署（单机）
 
@@ -72,7 +72,7 @@ local-address=<本机公网IP>
 
 ```bash
 pdnsutil import-tsig-key feok-axfr hmac-sha256 '<密钥>'
-pdnsutil autoprimary add <primary IP> alpha.ns.lezi.chat
+pdnsutil autoprimary add <primary IP> alpha.feok.uk
 ```
 
 > 建议 primary 与 secondary 之间走内网/VPN（如 Tailscale）互通 AXFR/NOTIFY，`allow-axfr-ips` 只放行 secondary 的内网 IP。
