@@ -9,8 +9,8 @@ function origin(value: string) {
   return url.origin
 }
 
-const api = origin(process.env.FEOK_API_ORIGIN || 'http://127.0.0.1:8000')
-const legacy = origin(process.env.FEOK_LEGACY_ORIGIN || 'http://127.0.0.1:3000')
+const api = origin(process.env.FEOK_API_ORIGIN || 'http://127.0.0.1:18000')
+const legacy = origin(process.env.FEOK_LEGACY_ORIGIN || 'http://127.0.0.1:13000')
 const legacyPaths = [
   '/admin/:path*', '/checkout', '/orders', '/payment/:path*',
   '/pages/:path*', '/docs', '/status', '/announcements/:path*',
