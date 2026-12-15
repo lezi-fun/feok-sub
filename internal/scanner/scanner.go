@@ -3,6 +3,7 @@ package scanner
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -822,13 +823,20 @@ func (s *Scanner) checkSSLAt(domain, dialIP string) *models.DomainScan {
 	certs := conn.ConnectionState().PeerCertificates
 	if len(certs) > 0 {
 		cert := certs[0]
-		scan.Status = "success"
 		scan.SSLExpiryDate = &cert.NotAfter
 
-		// 检查证书是否有效
-		now := timeutil.Now()
-		sslValid := now.After(cert.NotBefore) && now.Before(cert.NotAfter)
-		scan.SSLValid = &sslValid
+		// 与浏览器同口径：证书链可信、域名匹配（SAN）、在有效期内。
+		// 只查有效期会把 sss.feok.uk 这类证书名称不匹配的站点误报为 valid。
+		if err := verifyPeerCertificate(domain, certs, nil, timeutil.Now()); err != nil {
+			scan.Status = "failed"
+			scan.ErrorMessage = err.Error()
+			sslValid := false
+			scan.SSLValid = &sslValid
+		} else {
+			scan.Status = "success"
+			sslValid := true
+			scan.SSLValid = &sslValid
+		}
 	} else {
 		scan.Status = "failed"
 		sslValid := false
@@ -836,6 +844,26 @@ func (s *Scanner) checkSSLAt(domain, dialIP string) *models.DomainScan {
 	}
 
 	return scan
+}
+
+// verifyPeerCertificate 按浏览器口径校验对端证书：链、域名、有效期。
+// roots 为 nil 时用系统根证书池；测试可注入自建 CA。
+func verifyPeerCertificate(domain string, certs []*x509.Certificate, roots *x509.CertPool, now time.Time) error {
+	if len(certs) == 0 {
+		return fmt.Errorf("no peer certificate")
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range certs[1:] {
+		intermediates.AddCert(c)
+	}
+	_, err := certs[0].Verify(x509.VerifyOptions{
+		DNSName:       domain,
+		Roots:         roots,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+	return err
 }
 
 // checkGoogleSafeBrowsing 通过 Google Safe Browsing API 检查域名安全性
@@ -1114,15 +1142,7 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 	}
 
 	// 计算整体健康状态
-	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
-		summary.OverallHealth = "degraded"
-	} else if summary.DNSStatus == "resolved" && (summary.HTTPStatus == "online" || summary.HTTPStatus == "skipped") {
-		summary.OverallHealth = "healthy"
-	} else if summary.DNSStatus == "resolved" || summary.HTTPStatus == "online" {
-		summary.OverallHealth = "degraded"
-	} else {
-		summary.OverallHealth = "down"
-	}
+	summary.OverallHealth = computeOverallHealth(summary.DNSStatus, summary.HTTPStatus, summary.SSLStatus, safeBrowsingStatus, virusTotalStatus)
 
 	summary.UpdatedAt = now
 
@@ -1134,6 +1154,26 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 
 	// 处理自动 suspend/delete 逻辑
 	s.handleAutoActions(domainID, safeBrowsingStatus, virusTotalStatus, summary)
+}
+
+// computeOverallHealth 计算整体健康状态。
+// SSL 无效（证书链/域名/有效期任一不过）的网站域名降为 degraded，
+// 但不进删除倒计时——倒计时只由 DNS 失败或 HTTP 离线触发（见 handleAutoActions）。
+// 纯邮件等跳过 Web 检查的域名 SSLStatus 为 none，不受影响。
+func computeOverallHealth(dnsStatus, httpStatus, sslStatus, safeBrowsingStatus, virusTotalStatus string) string {
+	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
+		return "degraded"
+	}
+	if dnsStatus == "resolved" && (httpStatus == "online" || httpStatus == "skipped") {
+		if sslStatus == "invalid" {
+			return "degraded"
+		}
+		return "healthy"
+	}
+	if dnsStatus == "resolved" || httpStatus == "online" {
+		return "degraded"
+	}
+	return "down"
 }
 
 // handleAutoActions 处理自动 suspend/delete 逻辑
