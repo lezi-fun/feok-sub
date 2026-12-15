@@ -84,6 +84,8 @@ services:
       PDNS_expand-alias: "yes"
       PDNS_gmysql_dnssec: "yes"
       PDNS_enable-lua-records: "yes"
+      # PowerDNS 5.1+ 默认拒绝 LUA 记录更新（根域 CNAME 拉平靠 LUA），必须显式开启
+      PDNS_enable-lua-record-updates: "yes"
       # primary/secondary 复制（多节点部署时在 .env 设置，见 README）
       PDNS_primary: "${PDNS_PRIMARY:-no}"
       PDNS_allow-axfr-ips: "${PDNS_ALLOW_AXFR_IPS:-127.0.0.0/8}"
