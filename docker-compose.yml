@@ -152,6 +152,9 @@ services:
       dockerfile: Dockerfile
     container_name: feok-app
     restart: unless-stopped
+    # PowerDNS API 在宿主机时经 host.docker.internal 访问（Linux 需显式映射）
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
