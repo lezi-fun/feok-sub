@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, ArrowUpRight, Globe2, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import planet from '../../web/public/brand/planet-horizon-2880x1800.jpg'
+import planet from '../public/brand/planet-horizon-2880x1800.jpg'
 import { api, ApiError, errorText, type RootDomain } from '@/lib/api'
 import { useJson } from '@/lib/client'
 import { useUi } from './providers'
@@ -109,7 +109,7 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
   async function claim() {
     if (!root || !result?.available || claiming) return
     if (!root.is_free) {
-      window.location.assign('/checkout?' + parameters)
+      router.push('/checkout?' + parameters)
       return
     }
     setClaiming(true)
@@ -126,7 +126,7 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
         setResult(undefined)
         setShowLogin(true)
       } else if (failure instanceof ApiError && failure.data.requires_payment) {
-        window.location.assign('/checkout?' + parameters)
+        router.push('/checkout?' + parameters)
       } else {
         setError(errorText(failure, t('领取失败。请重试。', 'Could not claim the domain. Try again.')))
       }
@@ -194,11 +194,11 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
                     {claiming ? t('正在领取', 'Claiming') : root?.is_free ? t('领取域名', 'Claim domain') : t('前往结账', 'Continue to checkout')}
                   </button>}
                 {!result.available && Boolean(result.domain_info) &&
-                  <a href={'/whois/' + encodeURIComponent(result.full_domain)}>{t('查看详情', 'View details')}</a>}
+                  <Link href={'/whois/' + encodeURIComponent(result.full_domain)}>{t('查看详情', 'View details')}</Link>}
               </div>
             )}
           </form>
-          <a className="muted docs-link" href="/pages/documentation">{t('阅读文档', 'Read the docs')} <ArrowUpRight size={15} aria-hidden /></a>
+          <Link className="muted docs-link" href="/pages/documentation">{t('阅读文档', 'Read the docs')} <ArrowUpRight size={15} aria-hidden /></Link>
         </div>
         <figure className="hero-visual">
           <Image src={planet} alt="" fill sizes="(max-width: 960px) 100vw, 520px" preload unoptimized />
@@ -209,7 +209,7 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
               <span>{examples[0]}<em>.{root?.domain || 'feok.uk'}</em></span>
               <ArrowUpRight size={17} aria-hidden />
             </button>
-            <p>{t('点击将示例填入查询框', 'Select the example to try it in search')}</p>
+
           </figcaption>
         </figure>
       </div>

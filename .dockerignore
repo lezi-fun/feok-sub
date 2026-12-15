@@ -71,3 +71,7 @@ docker-deploy.sh
 # 其他
 test-*.sh
 backup_*
+
+# The frontend has a separate build context.
+web/
+web-next/

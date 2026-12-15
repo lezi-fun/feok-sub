@@ -1,0 +1,53 @@
+{{define "start"}}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NodeLoc · 乐子Domain</title>
+  <style>
+    :root { color-scheme:dark; --bg:#080b14; --surface:#0e1423; --line:#22304a; --ink:#e8eefb; --muted:#a5b2c9; --accent:#83b5ff; --raised:#141d30 }
+    :root.light { color-scheme:light; --bg:#f7f9fd; --surface:white; --line:#d9e2f0; --ink:#131e32; --muted:#445778; --accent:#205dad; --raised:#eef3fb }
+    * { box-sizing:border-box }
+    body { margin:0; display:grid; min-height:100vh; min-height:100dvh; place-items:center; padding:24px 18px; background:var(--bg); background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 65%),var(--bg); color:var(--ink); font:14px/1.65 system-ui,sans-serif }
+    main { display:grid; justify-items:center; gap:12px; width:min(100%,390px); border:1px solid var(--line); border-radius:22px; padding:38px 22px 30px; text-align:center; background:var(--surface); box-shadow:0 18px 64px rgb(0 10 35 / 8%) }
+    h1 { margin:0; font:600 21px/1.4 system-ui,sans-serif }
+    p { margin:0; color:var(--muted) }
+    a { padding:10px; color:var(--accent); text-decoration:none }
+    .indicator { display:grid; place-items:center; position:relative; margin-bottom:8px; width:62px; height:62px; border-radius:50%; color:var(--accent); background:var(--raised) }
+    .indicator::after { content:""; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--line); border-top-color:currentColor }
+    @media (prefers-reduced-motion:no-preference) {
+      .indicator::after { animation:spin .9s linear infinite }
+      @keyframes spin { to { transform:rotate(360deg) } }
+    }
+    :lang(zh) > [lang=en], :lang(en) > [lang=zh] { display:none }
+  </style>
+  <script>
+    try {
+      if (localStorage.theme === 'light') document.documentElement.classList.add('light')
+      if (localStorage.locale === 'en-US') document.documentElement.lang = 'en'
+    } catch {}
+  </script>
+</head>
+<body>
+  <main role="status">
+    <div class="indicator" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M12 2Q8 5 4 5v7q0 7 8 10 8-3 8-10V5q-4 0-8-3Z"/><path d="m9 12 2 2 4-4"/>
+      </svg>
+    </div>
+    <h1><span lang="zh">正在完成 NodeLoc 授权</span><span lang="en">Authorizing with NodeLoc</span></h1>
+    <p><span lang="zh">正在核对账户信息，完成后会自动跳转。</span><span lang="en">Checking your account. You’ll be redirected automatically.</span></p>
+    <a href="{{.}}" id="retry"><span lang="zh">返回登录</span><span lang="en">Back to sign-in</span></a>
+    <script>
+      const retry = document.getElementById('retry')
+      retry.hidden = true
+      setTimeout(() => { retry.hidden = false }, 8000)
+    </script>
+{{end}}
+{{define "finish"}}
+    <a href="{{.}}" id="continue"><span lang="zh">继续</span><span lang="en">Continue</span></a>
+    <script>location.replace(document.getElementById('continue').href)</script>
+  </main>
+</body>
+</html>
+{{end}}

@@ -126,33 +126,6 @@ start_services() {
     echo "✓ 服务已启动"
 }
 
-# 复制前端文件
-copy_frontend() {
-    echo ""
-    echo -e "${GREEN}[6.5/7] 复制前端文件到宿主机...${NC}"
-
-    # 等待应用容器启动
-    sleep 3
-
-    # 创建目标目录
-    FRONTEND_DIR="$PROJECT_DIR/public"
-    mkdir -p "$FRONTEND_DIR"
-
-    # 从容器复制前端文件
-    if docker cp opendomain-app:/app/web/dist/. "$FRONTEND_DIR/"; then
-        echo "✓ 前端文件已复制到: $FRONTEND_DIR"
-        echo ""
-        echo "请在您的 Nginx 配置中将网站根目录指向: $FRONTEND_DIR"
-        echo "并配置反向代理："
-        echo "  location /api {"
-        echo "    proxy_pass http://localhost:8000;"
-        echo "  }"
-    else
-        echo -e "${RED}✗ 复制前端文件失败${NC}"
-        echo "您可以手动复制: docker cp opendomain-app:/app/web/dist/. ./public/"
-    fi
-}
-
 # 显示状态
 show_status() {
     echo ""
@@ -167,17 +140,13 @@ show_status() {
     echo -e "${GREEN}=========================================${NC}"
     echo ""
     echo "服务访问地址："
-    echo "  - API 后端:          http://localhost:${PORT:-8000}"
-    echo "  - 健康检查:          http://localhost:${PORT:-8000}/health"
-    echo "  - PowerDNS API:      http://localhost:${PDNS_API_PORT:-8081}"
-    echo "  - PowerDNS Admin:    http://localhost:${PDNS_ADMIN_PORT:-9191}"
-    echo "  - 前端文件:          $PROJECT_DIR/public/"
+    echo "  - Next.js: http://127.0.0.1:${FRONTEND_PORT:-3001}"
+    echo "  - API 后端: http://127.0.0.1:${APP_PORT:-18000}"
+    echo "  - 健康检查: http://127.0.0.1:${APP_PORT:-18000}/health"
+    echo "  - PowerDNS API: http://localhost:${PDNS_API_PORT:-8081}"
+    echo "  - PowerDNS Admin: http://localhost:${PDNS_ADMIN_PORT:-9191}"
     echo ""
-    echo "Nginx 配置示例："
-    echo "  root $PROJECT_DIR/public;"
-    echo "  location /api {"
-    echo "    proxy_pass http://localhost:8000;"
-    echo "  }"
+    echo "Nginx 配置见 web-next/README.md"
     echo ""
     echo "常用命令："
     echo "  查看日志: $DOCKER_COMPOSE logs -f"
@@ -185,7 +154,7 @@ show_status() {
     echo "  重启服务: $DOCKER_COMPOSE restart"
     echo "  停止服务: $DOCKER_COMPOSE down"
     echo "  进入容器: $DOCKER_COMPOSE exec app sh"
-    echo "  复制前端: docker cp opendomain-app:/app/web/dist/. ./public/"
+    echo "  前端日志: $DOCKER_COMPOSE logs -f frontend"
     echo ""
     echo "启用内置 PowerDNS（可选）："
     echo "  $DOCKER_COMPOSE --profile powerdns up -d"
@@ -237,7 +206,6 @@ case $ACTION in
         build_images
         stop_containers
         start_services
-        copy_frontend
         show_status
         ;;
     down)

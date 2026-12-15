@@ -7,17 +7,17 @@
 ## 架构
 
 - **后端**：Go（Gin + GORM），PostgreSQL + Redis
-- **前端**：Vue 3 + Vite + Tailwind，构建产物由 nginx 静态托管，/api 反代后端
+- **前端**：[Next.js 16 + React 19](web-next/README.md)，独立运行，/api 反代 Go 后端
 - **DNS**：自建 PowerDNS Authoritative。每个被领取的子域名是一个独立 child zone，父 zone 写 NS 委派
-- **多节点**：一台 primary（面板只写它），其余 secondary 通过 AXFR + NOTIFY 自动同步全部 zone，新 zone 由 autoprimary 自动开通，TSIG 签名保护
+- **多节点**：三台 NS 共用同一份 PowerDNS 数据库（gmysql 经 Tailscale），各自在线签名，LUA 合成答案每台带 RRSIG；面板只写 alpha 的 API，新 zone/密钥自动对三台生效。详见 [docs/online-signing.md](docs/online-signing.md)
 
 生产部署的三个 NS：
 
 | NS | 节点 |
 |---|---|
-| alpha.ns.lezi.chat | primary |
-| bravo.ns.lezi.chat | secondary |
-| charlie.ns.lezi.chat | secondary |
+| alpha.feok.uk | 面板写入 + 在线签名 |
+| bravo.feok.uk | 在线签名（共享库） |
+| charlie.feok.uk | 在线签名（共享库） |
 
 ## 快速部署（单机）
 
@@ -26,13 +26,18 @@ cp .env.example .env   # 改掉所有密钥：DB_PASSWORD、JWT_SECRET、POWERDN
 docker compose --profile powerdns up -d --build
 ```
 
-- 面板默认绑 `127.0.0.1:18000`（`APP_PORT` 可改），前面挂 nginx/Caddy 反代并签证书
+- Next.js 面板默认监听 `127.0.0.1:3001`（`FRONTEND_PORT`），Go API 监听 `127.0.0.1:18000`（`APP_PORT`）。将站点反向代理到面板，并把 `FRONTEND_URL` 设为对外地址。
 - PowerDNS 绑 53 端口（`DNS_BIND_IP` 可指定绑定 IP），API 只绑本机
 - 首个管理员：先在面板注册普通账号，再改库 `UPDATE users SET is_admin=TRUE WHERE email='你@邮箱';`
 - 管理员在后台添加根域名（如 `feok.uk`），勾选免费（IsFree）即开放免费领取，默认每人配额 5 个；根域名也可设为付费（如 feok.uk 现行 100 NL/年、1000 NL 终身，经 NodeLoc 能量支付）
 - 最后到注册商把根域名 NS 委派到你的 NS 主机名并填 glue 记录
 
-## 多节点 secondary 同步
+## 多节点 secondary 同步（历史方案）
+
+> 生产现行是三节点共享数据库在线签名，见
+> [docs/online-signing.md](docs/online-signing.md)。以下 AXFR
+> secondary 方案仅作参考/回滚，DNSSEC + 根域 CNAME 组合下
+> secondary 合成答案无签名，会间歇 bogus。
 
 primary 的 `.env`：
 
@@ -67,7 +72,7 @@ local-address=<本机公网IP>
 
 ```bash
 pdnsutil import-tsig-key feok-axfr hmac-sha256 '<密钥>'
-pdnsutil autoprimary add <primary IP> alpha.ns.lezi.chat
+pdnsutil autoprimary add <primary IP> alpha.feok.uk
 ```
 
 > 建议 primary 与 secondary 之间走内网/VPN（如 Tailscale）互通 AXFR/NOTIFY，`allow-axfr-ips` 只放行 secondary 的内网 IP。

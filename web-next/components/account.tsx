@@ -1,8 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
+import mark from '../public/brand/lezidomain-mark.png'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, KeyRound } from 'lucide-react'
+import { ArrowRight, CircleAlert, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, errorText, localReturnPath } from '@/lib/api'
 import { useUi } from './providers'
@@ -16,7 +18,7 @@ function AccountCard({ title, description, children }: {
 }) {
   return <section className="container account-shell">
     <div className="panel account-card">
-      <KeyRound size={23} className="accent" aria-hidden />
+      <Image src={mark} width={54} height={54} alt="" unoptimized />
       <h1>{title}</h1>
       <p className="muted">{description}</p>
       {children}
@@ -24,7 +26,32 @@ function AccountCard({ title, description, children }: {
   </section>
 }
 
-export function Login({ next, admin, register }: {
+function OAuthProgress({ opening = false, failed = false }: { opening?: boolean; failed?: boolean }) {
+  const { t } = useUi()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return <section className="oauth-stage">
+    <div className="oauth-panel" role={failed ? 'alert' : 'status'}>
+      <div className={failed ? 'oauth-indicator failed' : 'oauth-indicator'}>
+        {failed ? <CircleAlert size={28} aria-hidden /> : <ShieldCheck size={28} aria-hidden />}
+      </div>
+      <h1>{failed ? t('登录未完成', 'Sign-in incomplete') : opening
+        ? t('正在前往 NodeLoc', 'Opening NodeLoc') : t('正在验证账户', 'Verifying your account')}</h1>
+      <p>{failed ? t('无法验证此次登录，请重新授权。', 'We could not verify this sign-in. Please try again.')
+        : slow ? t('等待时间较长，你可以继续等待或返回登录。', 'This is taking longer than usual. You can wait or try again.')
+        : opening ? t('请在 NodeLoc 页面确认授权。', 'Confirm access on the NodeLoc page.')
+        : t('验证完成后会自动跳转。', 'You’ll be redirected automatically.')}</p>
+      {(failed || slow) && <a href="/login">{t('返回登录', 'Back to sign-in')}</a>}
+    </div>
+  </section>
+}
+
+export function Login({ next, admin, register, oauthError }: {
+  oauthError?: boolean
   next?: string
   admin?: boolean
   register?: boolean
@@ -34,6 +61,13 @@ export function Login({ next, admin, register }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const returnTo = localReturnPath(next)
+  const [opening, setOpening] = useState(false)
+
+  useEffect(() => {
+    const reset = () => setOpening(false)
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
 
   useEffect(() => {
     if (session?.signedIn) router.replace(returnTo)
@@ -59,12 +93,25 @@ export function Login({ next, admin, register }: {
     }
   }
 
+  if (opening) return <OAuthProgress opening />
+
   return <AccountCard
     title={register ? t('创建你的账户', 'Create your account') : t('登录 ' + siteName, 'Sign in to ' + siteName)}
     description={t('管理你的域名和 DNS 记录。', 'Manage your domains and DNS records.')}
   >
+    {oauthError && <p role="alert" className="feedback error">
+      {t('NodeLoc 授权未完成，请重新登录。', 'NodeLoc authorization was not completed. Please try again.')}
+    </p>}
     <a className="button button-primary full-width" href="/api/auth/nodeloc"
-      onClick={() => sessionStorage.setItem(oauthReturnKey, returnTo)}>
+      onClick={event => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return
+        event.preventDefault()
+        const href = event.currentTarget.href
+        if (!oauthError || next) sessionStorage.setItem(oauthReturnKey, returnTo)
+        setOpening(true)
+        // Let the waiting screen paint before the browser starts navigation.
+        requestAnimationFrame(() => requestAnimationFrame(() => window.location.assign(href)))
+      }}>
       {t('使用 NodeLoc 继续', 'Continue with NodeLoc')} <ArrowRight size={17} aria-hidden />
     </a>
     {admin && <form className="form-stack" onSubmit={login}>
@@ -76,12 +123,12 @@ export function Login({ next, admin, register }: {
     </form>}
     {register ? <Link href={'/login?next=' + encodeURIComponent(returnTo)}>{t('已有账户？登录', 'Already have an account? Sign in')}</Link>
       : <Link href={'/register?next=' + encodeURIComponent(returnTo)}>{t('创建账户', 'Create an account')}</Link>}
-    <p className="fine-print"><a href="/acceptable-use">{t('使用规则', 'Acceptable use policy')}</a></p>
+    <p className="fine-print"><Link href="/acceptable-use">{t('使用规则', 'Acceptable use policy')}</Link></p>
   </AccountCard>
 }
 
 export function OAuthCallback() {
-  const { t, signIn } = useUi()
+  const { signIn } = useUi()
   const router = useRouter()
   const pending = useRef<Promise<string> | null>(null)
   const [failed, setFailed] = useState(false)
@@ -102,10 +149,7 @@ export function OAuthCallback() {
     return () => { mounted = false }
   }, [router, signIn])
 
-  return <AccountCard title={t('完成登录', 'Completing sign-in')}
-    description={failed ? t('登录链接无效或已过期。', 'This sign-in link is invalid or expired.') : t('正在验证你的账户。', 'Verifying your account.')}>
-    {failed && <Link href="/login" className="button button-primary">{t('返回登录', 'Back to sign-in')}</Link>}
-  </AccountCard>
+  return <OAuthProgress failed={failed} />
 }
 
 export function PasswordForm({ reset, token }: { reset?: boolean; token?: string }) {

@@ -3,20 +3,23 @@ import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/providers'
 import { Footer, Header } from '@/components/site-shell'
+import '../features/system.css'
+import '../features/details.css'
 import './globals.css'
+import './navigation.css'
 
 const geist = localFont({
   src: [
-    { path: '../../web/public/fonts/Geist-Regular.ttf', weight: '400' },
-    { path: '../../web/public/fonts/Geist-SemiBold.ttf', weight: '600' },
-    { path: '../../web/public/fonts/Geist-Black.ttf', weight: '800 900' },
+    { path: '../public/fonts/Geist-Regular.ttf', weight: '400' },
+    { path: '../public/fonts/Geist-SemiBold.ttf', weight: '600' },
+    { path: '../public/fonts/Geist-Black.ttf', weight: '800 900' },
   ],
   variable: '--geist',
   display: 'swap',
 })
 
 const mono = localFont({
-  src: '../../web/public/fonts/GeistMono-Regular.ttf',
+  src: '../public/fonts/GeistMono-Regular.ttf',
   variable: '--geist-mono',
   display: 'swap',
 })

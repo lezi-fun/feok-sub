@@ -1,6 +1,6 @@
-import { Domains } from '@/components/workspace'
+import View from '@/features/views/Domains'
+import Portal from '@/features/Portal'
 
-export default async function DomainsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { d } = await searchParams
-  return <Domains selectedId={typeof d === 'string' ? d : undefined} />
+export default function Page() {
+  return <Portal kind="account"><View /></Portal>
 }

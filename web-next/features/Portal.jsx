@@ -1,0 +1,76 @@
+'use client'
+
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { observer } from 'mobx-react-lite'
+import { Navigation } from '@/components/navigation'
+import { Workspace } from '@/components/workspace'
+import { useUi } from '@/components/providers'
+import { ToastContext } from './hooks'
+import { useDocsPages } from './composables/useDocsPages'
+import DocsSidebar from './components/docs/DocsSidebar'
+import DocsSearch from './components/docs/DocsSearch'
+import YLoader from './components/brand/YLoader'
+
+const Documentation = observer(function Documentation({ children }) {
+  const { groups, policies, searchable, loading, failed, load } = useDocsPages()
+  const { t } = useUi()
+  useEffect(() => { void load() }, [])
+  const index = <DocsSidebar groups={groups.value} policies={policies.value} loading={loading.value}
+    failed={failed.value} onRetry={() => load(true)} />
+  return <div className="container docs-frame">
+    <aside>
+      <DocsSearch items={searchable.value} />
+      <details className="docs-fold"><summary>{t('文档目录', 'Contents')}</summary>{index}</details>
+      <div className="docs-index">{index}</div>
+    </aside>
+    {children}
+  </div>
+})
+
+function Frame({ kind, children }) {
+  const { t, session, theme } = useUi()
+  const path = usePathname()
+  const router = useRouter()
+  const [ready, setReady] = useState(false)
+  const [message, setMessage] = useState(null)
+  const timeout = useRef()
+  const [toast] = useState(() => {
+    const notify = tone => (text, duration = 3500) => {
+      clearTimeout(timeout.current)
+      setMessage({ text, tone })
+      timeout.current = setTimeout(() => setMessage(null), duration)
+    }
+    return { success: notify('success'), warning: notify('warning'), error: notify('error'), info: notify('info') }
+  })
+
+  useEffect(() => {
+    setReady(true)
+    return () => clearTimeout(timeout.current)
+  }, [])
+
+  useEffect(() => {
+    if (kind === 'admin' && session?.signedIn === false) router.replace('/login?next=' + encodeURIComponent(path))
+  }, [kind, session?.signedIn, path, router])
+
+  if (!ready || (kind === 'admin' && !session?.signedIn)) return <YLoader label={t('正在加载', 'Loading')} />
+  if (kind === 'admin' && !session?.user?.is_admin) return <div role="alert" className="container view-empty">
+    {t('此页面需要管理员权限。', 'Administrator access required.')}
+  </div>
+
+  return <ToastContext.Provider value={toast}>
+    <div className="portal" data-theme={theme === 'light' ? 'feok-light' : 'feok'}
+      data-path={path}>
+      {kind === 'account' ? <Workspace>{children}</Workspace> :
+        kind === 'admin' ? <div className="admin-frame">
+          <nav className="admin-rail" aria-label={t('管理后台', 'Administration')}><Navigation mode="admin" /></nav>
+          <div className="admin-content">{children}</div>
+        </div> : kind === 'docs' ? <Documentation>{children}</Documentation> : children}
+      {message && <div className="view-toast" data-tone={message.tone} role="status">{message.text}</div>}
+    </div>
+  </ToastContext.Provider>
+}
+
+export default function Portal(props) {
+  return <Suspense fallback={<YLoader />}><Frame {...props} /></Suspense>
+}

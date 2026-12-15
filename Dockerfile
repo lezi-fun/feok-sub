@@ -1,24 +1,4 @@
-# 多阶段构建 Dockerfile
-
-# ============ 阶段 1: 构建前端 ============
-FROM node:18-alpine AS frontend-builder
-
-WORKDIR /app/web
-
-# 复制前端依赖文件
-COPY web/package*.json ./
-
-# 安装依赖
-ARG NPM_REGISTRY=https://registry.npmjs.org/
-RUN npm ci --no-audit --no-fund --registry=$NPM_REGISTRY
-
-# 复制前端源码
-COPY web/ ./
-
-# 构建前端
-RUN npm run build
-
-# ============ 阶段 2: 构建后端 ============
+# Build the API separately from the Next.js service.
 FROM golang:1.24-alpine AS backend-builder
 
 WORKDIR /app
@@ -38,7 +18,7 @@ COPY . .
 # 编译后端（静态链接）
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -ldflags="-w -s" -o opendomain ./cmd/api
 
-# ============ 阶段 3: 最终镜像 ============
+# 运行镜像
 FROM alpine:latest
 
 # 安装运行时依赖
@@ -55,7 +35,6 @@ WORKDIR /app
 
 # 从构建阶段复制文件
 COPY --from=backend-builder /app/opendomain .
-COPY --from=frontend-builder /app/web/dist ./web/dist
 COPY --chown=appuser:appuser migrations ./migrations
 
 # 创建日志目录

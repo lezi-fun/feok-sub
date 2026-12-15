@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, RefreshCw } from 'lucide-react'
+import { LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorText } from '@/lib/api'
 import { useJson } from '@/lib/client'
@@ -31,7 +31,7 @@ function needsPriority(type: RecordType) {
   return type === 'MX' || type === 'SRV'
 }
 
-export function DnsEditor({ domainId }: { domainId: number }) {
+export function DnsEditor({ domainId, onCount }: { domainId: number; onCount?: (count: number) => void }) {
   const { t } = useUi()
   const endpoint = `/dns/${domainId}/records`
   const { data, error: listError, loading, reload } = useJson<{ records: DnsRecord[] }>(endpoint, true)
@@ -43,6 +43,7 @@ export function DnsEditor({ domainId }: { domainId: number }) {
   const [query, setQuery] = useState('')
   const attempts = useRef(0)
   const records = data?.records ?? []
+  useEffect(() => { if (data) onCount?.(records.length) }, [data, onCount, records.length])
   const search = query.trim().toLowerCase()
   const shown = records.filter(record => [record.name, record.type, record.content].some(value => value.toLowerCase().includes(search)))
   const pending = records.some(record => record.is_active && !record.synced_to_powerdns && !record.sync_error)
@@ -123,7 +124,7 @@ export function DnsEditor({ domainId }: { domainId: number }) {
           <td className="mono">{record.ttl}</td>
           <td>{record.sync_error ? <details className="error"><summary>{t('同步失败', 'Sync failed')}</summary><p className="break-word">{record.sync_error}</p></details>
             : !record.is_active ? t('已停用', 'Disabled')
-              : record.synced_to_powerdns ? <span className="positive">{t('已同步', 'Synced')}</span> : t('待同步', 'Pending')}</td>
+              : record.synced_to_powerdns ? <span className="positive">{t('已同步', 'Synced')}</span> : <span className="syncing"><LoaderCircle size={14} className="spin" aria-hidden />{t('同步中', 'Syncing')}</span>}</td>
           <td><div className="row">
             <button type="button" className="text-button" disabled={busy}
               onClick={() => { setDeleting(undefined); setError(''); setEditing(record) }}>{t('编辑', 'Edit')}</button>

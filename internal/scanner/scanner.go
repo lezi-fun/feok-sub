@@ -3,6 +3,7 @@ package scanner
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -404,23 +405,271 @@ func (s *Scanner) ScanPendingDomain(ctx context.Context, pending *models.Pending
 	return nil
 }
 
+// recordProfile 概括域名在数据库中的记录用途，用于判断健康检查该查什么。
+// 健康原则：必须有能连上一个真实服务器的有效记录。
+// 网站记录查 HTTP，邮件查 MX 目标连通，SRV 查目标端口；
+// 纯 TXT/CAA 等验证类记录不算在用，按空置计时。
+type srvTarget struct {
+	host string
+	port int
+}
+
+type recordProfile struct {
+	hasAny      bool // 有任意启用中的记录
+	hasSynced   bool // 有已同步到 PowerDNS 的记录
+	hasWebApex  bool // @ 有 A/AAAA/CNAME/ALIAS
+	hasWebWWW   bool // www 有 A/AAAA/CNAME/ALIAS
+	subWebHosts []string
+	mxTargets   []string
+	srvTargets  []srvTarget
+}
+
+// parseMXTarget 从 MX 记录内容提取目标主机名（内容可能是纯主机名或 "10 host"）。
+// Null MX（"."）表示拒收邮件，不算有效邮件服务器。
+func parseMXTarget(content string) string {
+	fields := strings.Fields(strings.TrimSpace(content))
+	if len(fields) == 0 {
+		return ""
+	}
+	host := strings.TrimSuffix(fields[len(fields)-1], ".")
+	if host == "" || host == "." {
+		return ""
+	}
+	return host
+}
+
+// parseSRVTarget 解析 SRV 内容，兼容 "priority weight port target" 与 "weight port target"。
+func parseSRVTarget(content string) (srvTarget, bool) {
+	fields := strings.Fields(strings.TrimSpace(content))
+	var portStr, host string
+	switch {
+	case len(fields) >= 4:
+		portStr, host = fields[2], fields[3]
+	case len(fields) == 3:
+		portStr, host = fields[1], fields[2]
+	default:
+		return srvTarget{}, false
+	}
+	var port int
+	if _, err := fmt.Sscanf(portStr, "%d", &port); err != nil || port <= 0 || port > 65535 {
+		return srvTarget{}, false
+	}
+	host = strings.TrimSuffix(host, ".")
+	if host == "" || host == "." {
+		return srvTarget{}, false
+	}
+	return srvTarget{host: host, port: port}, true
+}
+
+func classifyRecords(records []models.DNSRecord) recordProfile {
+	var p recordProfile
+	for _, r := range records {
+		if !r.IsActive {
+			continue
+		}
+		p.hasAny = true
+		if r.SyncedToPowerDNS {
+			p.hasSynced = true
+		}
+		name := strings.ToLower(strings.TrimSpace(r.Name))
+		switch strings.ToUpper(r.Type) {
+		case "A", "AAAA", "CNAME", "ALIAS":
+			switch name {
+			case "@", "":
+				p.hasWebApex = true
+			case "www":
+				p.hasWebWWW = true
+			default:
+				// _domainkey 等下划线验证记录不算网站；普通子域 A/CNAME 算指向服务器
+				if !strings.Contains(name, "._") && !strings.HasPrefix(name, "_") && r.SyncedToPowerDNS {
+					p.subWebHosts = append(p.subWebHosts, name)
+				}
+			}
+		case "MX":
+			if r.SyncedToPowerDNS {
+				if host := parseMXTarget(r.Content); host != "" {
+					p.mxTargets = append(p.mxTargets, host)
+				}
+			}
+		case "SRV":
+			if r.SyncedToPowerDNS {
+				if t, ok := parseSRVTarget(r.Content); ok {
+					p.srvTargets = append(p.srvTargets, t)
+				}
+			}
+		}
+	}
+	return p
+}
+
+func (s *Scanner) domainRecordProfile(domainID uint) recordProfile {
+	var records []models.DNSRecord
+	s.db.Where("domain_id = ? AND is_active = ?", domainID, true).Find(&records)
+	return classifyRecords(records)
+}
+
+// publicMXTargets 公网查询 MX 目标（自定义 NS 域名数据库里没有记录时用）。
+// 只认 MX——纯 TXT 不算在用。
+func publicMXTargets(domain string) []string {
+	mxs, err := net.LookupMX(domain)
+	if err != nil {
+		return nil
+	}
+	var targets []string
+	for _, mx := range mxs {
+		if host := parseMXTarget(mx.Host); host != "" {
+			targets = append(targets, host)
+		}
+	}
+	return targets
+}
+
+type dialTarget struct {
+	host  string
+	ports []int
+}
+
+// dialAnyGuarded 并行尝试连接任一目标的任一端口，连上一个即成功。
+// 目标经 SSRF 过滤（不连内网/回环），单次超时 5 秒。
+func dialAnyGuarded(targets []dialTarget) bool {
+	type endpoint struct {
+		ip   net.IP
+		port int
+	}
+	var endpoints []endpoint
+	for _, t := range targets {
+		var ips []net.IP
+		if ip := net.ParseIP(t.host); ip != nil {
+			ips = []net.IP{ip}
+		} else {
+			resolved, err := net.LookupIP(t.host)
+			if err != nil {
+				continue
+			}
+			ips = resolved
+		}
+		for _, ip := range ips {
+			if blockedIP(ip) {
+				continue
+			}
+			for _, port := range t.ports {
+				endpoints = append(endpoints, endpoint{ip, port})
+			}
+		}
+	}
+	if len(endpoints) == 0 {
+		return false
+	}
+	if len(endpoints) > 24 {
+		endpoints = endpoints[:24]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	results := make(chan bool, len(endpoints))
+	for _, ep := range endpoints {
+		go func(ep endpoint) {
+			d := net.Dialer{Timeout: 5 * time.Second}
+			conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ep.ip.String(), fmt.Sprint(ep.port)))
+			if err == nil {
+				conn.Close()
+				results <- true
+				return
+			}
+			results <- false
+		}(ep)
+	}
+	for range endpoints {
+		if <-results {
+			return true
+		}
+	}
+	return false
+}
+
+// checkMailConnectivity 邮件服务器连通性：MX 目标任一邮件端口连通即健康。
+// ser916 出站 25 端口被云厂商封（实测），587 可通，故三端口任一即可。
+func checkMailConnectivity(mxTargets []string) bool {
+	var targets []dialTarget
+	for _, host := range mxTargets {
+		targets = append(targets, dialTarget{host: host, ports: []int{25, 587, 465}})
+	}
+	return dialAnyGuarded(targets)
+}
+
+func checkSRVConnectivity(srvTargets []srvTarget) bool {
+	var targets []dialTarget
+	for _, t := range srvTargets {
+		targets = append(targets, dialTarget{host: t.host, ports: []int{t.port}})
+	}
+	return dialAnyGuarded(targets)
+}
+
 // ScanDomain 扫描单个域名
 func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
+	profile := s.domainRecordProfile(domain.ID)
+
 	// DNS 检查。挂起中的域名公网不可解析，改为根据数据库记录 / 用户自定义 NS
 	// 找到目标 IP，后续 HTTP/SSL 检查直接连该 IP，这样用户修好后仍能自动恢复。
 	dialIP := ""
+	webHost := domain.FullDomain
 	var dnsStatus string
+	apexResolves := false
+	mxTargets := profile.mxTargets
 	if domain.Status == "suspended" {
 		ips, err := s.resolveSuspended(domain)
-		if err != nil {
-			dnsStatus = "failed"
-		} else {
+		if err == nil && len(ips) > 0 {
 			dnsStatus = "success"
 			dialIP = ips[0]
+			apexResolves = true
+		} else if checkMailConnectivity(mxTargets) || checkSRVConnectivity(profile.srvTargets) {
+			// 纯邮件/SRV 域名挂起期间解析被停，但目标服务器是外部的，
+			// 连通即视为已修复，恢复后下一轮公网检查再确认。
+			dnsStatus = "success"
+		} else {
+			dnsStatus = "failed"
 		}
 	} else {
-		dnsStatus = s.checkDNS(domain.FullDomain)
+		if _, err := net.LookupHost(domain.FullDomain); err == nil {
+			apexResolves = true
+		}
+		// 自定义 NS 域名数据库里没有记录，靠公网 MX 判断邮件用途
+		if len(mxTargets) == 0 {
+			mxTargets = publicMXTargets(domain.FullDomain)
+		}
 	}
+
+	// 健康原则：必须连上一个真实服务器。
+	// 有网站记录（根域/www/子域）查 HTTP；否则查邮件/SRV 目标连通；
+	// 只有 TXT/CAA 等验证记录或无记录，按空置判失败计时。
+	needsWebCheck := profile.hasWebApex || profile.hasWebWWW || len(profile.subWebHosts) > 0 || apexResolves
+	skipWebCheck := false
+	if needsWebCheck {
+		switch {
+		case profile.hasWebApex || apexResolves:
+			webHost = domain.FullDomain
+		case profile.hasWebWWW:
+			webHost = "www." + domain.FullDomain
+		default:
+			webHost = profile.subWebHosts[0] + "." + domain.FullDomain
+		}
+		if domain.Status != "suspended" {
+			if _, err := net.LookupHost(webHost); err == nil {
+				dnsStatus = "success"
+			} else {
+				dnsStatus = "failed"
+			}
+		}
+	} else {
+		skipWebCheck = true
+		if domain.Status != "suspended" {
+			if checkMailConnectivity(mxTargets) || checkSRVConnectivity(profile.srvTargets) {
+				dnsStatus = "success"
+			} else {
+				dnsStatus = "failed"
+			}
+		}
+	}
+
 	dnsScan := &models.DomainScan{
 		DomainID:  domain.ID,
 		ScanType:  "dns",
@@ -430,13 +679,23 @@ func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
 	s.db.Create(dnsScan)
 
 	// HTTP 检查
-	httpScan := s.checkHTTPAt(domain.FullDomain, dialIP)
+	var httpScan *models.DomainScan
+	if skipWebCheck {
+		httpScan = &models.DomainScan{ScanType: "http", Status: "skipped"}
+	} else {
+		httpScan = s.checkHTTPAt(webHost, dialIP)
+	}
 	httpScan.DomainID = domain.ID
 	httpScan.ScannedAt = timeutil.Now()
 	s.db.Create(httpScan)
 
 	// SSL 检查
-	sslScan := s.checkSSLAt(domain.FullDomain, dialIP)
+	var sslScan *models.DomainScan
+	if skipWebCheck {
+		sslScan = &models.DomainScan{ScanType: "ssl", Status: "skipped"}
+	} else {
+		sslScan = s.checkSSLAt(webHost, dialIP)
+	}
 	sslScan.DomainID = domain.ID
 	sslScan.ScannedAt = timeutil.Now()
 	s.db.Create(sslScan)
@@ -564,13 +823,20 @@ func (s *Scanner) checkSSLAt(domain, dialIP string) *models.DomainScan {
 	certs := conn.ConnectionState().PeerCertificates
 	if len(certs) > 0 {
 		cert := certs[0]
-		scan.Status = "success"
 		scan.SSLExpiryDate = &cert.NotAfter
 
-		// 检查证书是否有效
-		now := timeutil.Now()
-		sslValid := now.After(cert.NotBefore) && now.Before(cert.NotAfter)
-		scan.SSLValid = &sslValid
+		// 与浏览器同口径：证书链可信、域名匹配（SAN）、在有效期内。
+		// 只查有效期会把 sss.feok.uk 这类证书名称不匹配的站点误报为 valid。
+		if err := verifyPeerCertificate(domain, certs, nil, timeutil.Now()); err != nil {
+			scan.Status = "failed"
+			scan.ErrorMessage = err.Error()
+			sslValid := false
+			scan.SSLValid = &sslValid
+		} else {
+			scan.Status = "success"
+			sslValid := true
+			scan.SSLValid = &sslValid
+		}
 	} else {
 		scan.Status = "failed"
 		sslValid := false
@@ -578,6 +844,26 @@ func (s *Scanner) checkSSLAt(domain, dialIP string) *models.DomainScan {
 	}
 
 	return scan
+}
+
+// verifyPeerCertificate 按浏览器口径校验对端证书：链、域名、有效期。
+// roots 为 nil 时用系统根证书池；测试可注入自建 CA。
+func verifyPeerCertificate(domain string, certs []*x509.Certificate, roots *x509.CertPool, now time.Time) error {
+	if len(certs) == 0 {
+		return fmt.Errorf("no peer certificate")
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range certs[1:] {
+		intermediates.AddCert(c)
+	}
+	_, err := certs[0].Verify(x509.VerifyOptions{
+		DNSName:       domain,
+		Roots:         roots,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+	return err
 }
 
 // checkGoogleSafeBrowsing 通过 Google Safe Browsing API 检查域名安全性
@@ -818,6 +1104,10 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 	if httpStatus == "success" {
 		summary.HTTPStatus = "online"
 		summary.SuccessfulScans++
+	} else if httpStatus == "skipped" {
+		// 纯邮件/仅子记录域名不做 HTTP 检查，不算离线
+		summary.HTTPStatus = "skipped"
+		summary.SuccessfulScans++
 	} else {
 		summary.HTTPStatus = "offline"
 	}
@@ -852,15 +1142,7 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 	}
 
 	// 计算整体健康状态
-	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
-		summary.OverallHealth = "degraded"
-	} else if summary.DNSStatus == "resolved" && summary.HTTPStatus == "online" {
-		summary.OverallHealth = "healthy"
-	} else if summary.DNSStatus == "resolved" || summary.HTTPStatus == "online" {
-		summary.OverallHealth = "degraded"
-	} else {
-		summary.OverallHealth = "down"
-	}
+	summary.OverallHealth = computeOverallHealth(summary.DNSStatus, summary.HTTPStatus, summary.SSLStatus, safeBrowsingStatus, virusTotalStatus)
 
 	summary.UpdatedAt = now
 
@@ -872,6 +1154,26 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 
 	// 处理自动 suspend/delete 逻辑
 	s.handleAutoActions(domainID, safeBrowsingStatus, virusTotalStatus, summary)
+}
+
+// computeOverallHealth 计算整体健康状态。
+// SSL 无效（证书链/域名/有效期任一不过）的网站域名降为 degraded，
+// 但不进删除倒计时——倒计时只由 DNS 失败或 HTTP 离线触发（见 handleAutoActions）。
+// 纯邮件等跳过 Web 检查的域名 SSLStatus 为 none，不受影响。
+func computeOverallHealth(dnsStatus, httpStatus, sslStatus, safeBrowsingStatus, virusTotalStatus string) string {
+	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
+		return "degraded"
+	}
+	if dnsStatus == "resolved" && (httpStatus == "online" || httpStatus == "skipped") {
+		if sslStatus == "invalid" {
+			return "degraded"
+		}
+		return "healthy"
+	}
+	if dnsStatus == "resolved" || httpStatus == "online" {
+		return "degraded"
+	}
+	return "down"
 }
 
 // handleAutoActions 处理自动 suspend/delete 逻辑

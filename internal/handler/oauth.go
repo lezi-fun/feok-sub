@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/oauth2"
@@ -453,24 +454,27 @@ func (h *OAuthHandler) NodelocCallback(c *gin.Context) {
 		return
 	}
 
+	redirect := beginOAuthProgress(c, h.cfg.FrontendURL)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+	defer cancel()
 	cfg := h.nodelocOAuthConfig()
 
-	token, err := cfg.Exchange(context.Background(), code)
+	token, err := cfg.Exchange(ctx, code)
 	if err != nil {
 		fmt.Printf("NodeLoc OAuth exchange error: %v\n", err)
-		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=exchange_failed", h.cfg.FrontendURL))
+		redirect(fmt.Sprintf("%s/login?error=exchange_failed", h.cfg.FrontendURL))
 		return
 	}
 
-	nodelocUser, err := h.fetchNodelocUser(token.AccessToken)
+	nodelocUser, err := h.fetchNodelocUser(ctx, token.AccessToken)
 	if err != nil {
 		fmt.Printf("NodeLoc fetch user error: %v\n", err)
-		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=fetch_user_failed", h.cfg.FrontendURL))
+		redirect(fmt.Sprintf("%s/login?error=fetch_user_failed", h.cfg.FrontendURL))
 		return
 	}
 
 	if nodelocUser.Email == "" {
-		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=no_email", h.cfg.FrontendURL))
+		redirect(fmt.Sprintf("%s/login?error=no_email", h.cfg.FrontendURL))
 		return
 	}
 
@@ -486,17 +490,17 @@ func (h *OAuthHandler) NodelocCallback(c *gin.Context) {
 	user, err := h.findOrCreateOAuthUser("nodeloc", nodelocUser.Sub, nodelocUser.Email, username, nodelocUser.Picture, c.ClientIP(), userLevel, quota)
 	if err != nil {
 		fmt.Printf("OAuth find/create user error: %v\n", err)
-		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=%s", h.cfg.FrontendURL, url.QueryEscape("create_user_failed: "+err.Error())))
+		redirect(fmt.Sprintf("%s/login?error=create_user_failed", h.cfg.FrontendURL))
 		return
 	}
 
 	jwtToken, err := generateToken(user, h.cfg)
 	if err != nil {
-		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=token_failed", h.cfg.FrontendURL))
+		redirect(fmt.Sprintf("%s/login?error=token_failed", h.cfg.FrontendURL))
 		return
 	}
 
-	c.Redirect(http.StatusFound, fmt.Sprintf("%s/auth/callback?token=%s", h.cfg.FrontendURL, jwtToken))
+	redirect(fmt.Sprintf("%s/auth/callback?token=%s", h.cfg.FrontendURL, jwtToken))
 }
 
 // NodeLoc API types
@@ -509,8 +513,11 @@ type nodelocUser struct {
 	TrustLevel        int    `json:"trust_level"`
 }
 
-func (h *OAuthHandler) fetchNodelocUser(accessToken string) (*nodelocUser, error) {
-	req, _ := http.NewRequest("GET", "https://www.nodeloc.com/oauth-provider/userinfo", nil)
+func (h *OAuthHandler) fetchNodelocUser(ctx context.Context, accessToken string) (*nodelocUser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.nodeloc.com/oauth-provider/userinfo", nil)
+	if err != nil {
+		return nil, err
+	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
 	resp, err := http.DefaultClient.Do(req)

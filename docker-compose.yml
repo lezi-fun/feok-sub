@@ -227,9 +227,9 @@ services:
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
 
       # 默认 NS
-      DEFAULT_NS1: ${DEFAULT_NS1:-alpha.ns.lezi.chat}
-      DEFAULT_NS2: ${DEFAULT_NS2:-bravo.ns.lezi.chat}
-      DEFAULT_NS3: ${DEFAULT_NS3:-charlie.ns.lezi.chat}
+      DEFAULT_NS1: ${DEFAULT_NS1:-alpha.feok.uk}
+      DEFAULT_NS2: ${DEFAULT_NS2:-bravo.feok.uk}
+      DEFAULT_NS3: ${DEFAULT_NS3:-charlie.feok.uk}
       POWERDNS_TSIG_KEY_NAME: ${POWERDNS_TSIG_KEY_NAME:-}
 
       # NodeLoc 支付
@@ -255,6 +255,25 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+
+  frontend:
+    build:
+      context: ./web-next
+      args:
+        FEOK_API_ORIGIN: http://app:8000
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3001}:3001"
+    networks:
+      - feok-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:

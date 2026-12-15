@@ -271,7 +271,7 @@
             </div>
             <p v-if="!activeDomain.use_default_nameservers" class="text-xs text-y-faint">
               {{ $t('app2.ns.defaultLabel', { site: siteName }) }}:
-              <span class="font-mono">alpha.ns.lezi.chat</span>, <span class="font-mono">bravo.ns.lezi.chat</span>, <span class="font-mono">charlie.ns.lezi.chat</span>
+              <span class="font-mono">alpha.feok.uk</span>, <span class="font-mono">bravo.feok.uk</span>, <span class="font-mono">charlie.feok.uk</span>
             </p>
           </section>
 
@@ -456,7 +456,7 @@
           <span class="y-field-label">{{ $t('uiDomains.nsDefaultLabel') }}</span>
           <div class="space-y-2">
             <input
-              v-for="(ns, index) in ['alpha.ns.lezi.chat', 'bravo.ns.lezi.chat', 'charlie.ns.lezi.chat']"
+              v-for="(ns, index) in ['alpha.feok.uk', 'bravo.feok.uk', 'charlie.feok.uk']"
               :key="index"
               :value="ns"
               type="text"
@@ -1345,7 +1345,7 @@ const switchToDefaultNS = async (domain) => {
   nsSwitching.value = true
   try {
     await axios.put(`/api/domains/${domain.id}/nameservers`, {
-      nameservers: ['alpha.ns.lezi.chat', 'bravo.ns.lezi.chat', 'charlie.ns.lezi.chat']
+      nameservers: ['alpha.feok.uk', 'bravo.feok.uk', 'charlie.feok.uk']
     })
     toast.success('Nameservers updated successfully')
     segOverride.value = null
@@ -1484,7 +1484,7 @@ const saveNameservers = async () => {
     }
   } else {
     // Use default nameservers
-    nsToSave = ['alpha.ns.lezi.chat', 'bravo.ns.lezi.chat', 'charlie.ns.lezi.chat']
+    nsToSave = ['alpha.feok.uk', 'bravo.feok.uk', 'charlie.feok.uk']
   }
 
   submitting.value = true
