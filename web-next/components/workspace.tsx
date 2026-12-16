@@ -2,16 +2,15 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, LogOut, Plus } from 'lucide-react'
+import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, Plus } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { LifetimeLabel } from './lifetime-label'
 import { errorText, isLifetime, type Domain } from '@/lib/api'
 import { useJson } from '@/lib/client'
-import { Navigation } from './navigation'
 import { useUi } from './providers'
 
 export function Workspace({ children }: { children: ReactNode }) {
-  const { t, session, signOut } = useUi()
+  const { t, session } = useUi()
   const router = useRouter()
 
   useEffect(() => {
@@ -27,13 +26,6 @@ export function Workspace({ children }: { children: ReactNode }) {
   }
 
   return <div className="container workspace-page">
-    <nav className="workspace-nav" aria-label={t('用户工作区', 'Workspace')}>
-      <Navigation mode="workspace" />
-      <button type="button" className="signout" onClick={() => {
-        signOut()
-        window.location.assign('/')
-      }}><LogOut size={15} aria-hidden />{t('退出', 'Sign out')}</button>
-    </nav>
     {children}
   </div>
 }

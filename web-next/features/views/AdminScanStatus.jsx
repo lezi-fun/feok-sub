@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, useI18n, useToast } from '@/features/hooks'
@@ -395,19 +396,21 @@ export default observer(function AdminScanStatus(props) {
                   className="min-w-0 grow bg-transparent font-mono text-sm"
                 />
               </label>
-              <select
+              <ChoiceSelect
                 value={statusFilter.value ?? ''}
-                onChange={($event) => {
-                  statusFilter.value = $event.currentTarget.value
-                  fetchSummaries($event)
+                onValueChange={value => {
+                  statusFilter.value = value
+                  fetchSummaries()
                 }}
                 className="select select-bordered sm:w-44"
-              >
-                <option value={''}>{t('scanStatus.allStatus')}</option>
-                <option value="healthy">{t('scanStatus.healthy')}</option>
-                <option value="degraded">{t('scanStatus.degraded')}</option>
-                <option value="down">{t('scanStatus.down')}</option>
-              </select>
+                aria-label={t('admin.status')}
+                options={[
+                  { value: '', label: t('scanStatus.allStatus') },
+                  { value: 'healthy', label: t('scanStatus.healthy') },
+                  { value: 'degraded', label: t('scanStatus.degraded') },
+                  { value: 'down', label: t('scanStatus.down') },
+                ]}
+              />
               <button
                 type="button"
                 onClick={fetchSummaries}

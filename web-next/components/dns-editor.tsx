@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { LoaderCircle, Plus, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorText } from '@/lib/api'
@@ -234,9 +235,8 @@ function RecordForm({ record, busy, dnssecEnabled, cancel, save }: {
   return <form onSubmit={submit} className="form-stack record-form">
     <h3>{record ? t('编辑记录', 'Edit record') : t('新建记录', 'New record')}</h3>
     <div className="record-fields">
-      <label>{t('类型', 'Type')}<select value={type} onChange={event => setType(event.target.value as RecordType)}>
-        {recordTypes.map(value => <option value={value} key={value}>{value}</option>)}
-      </select></label>
+      <label>{t('类型', 'Type')}<ChoiceSelect value={type} options={recordTypes.map(value => ({ value, label: value }))}
+        onValueChange={value => setType(value as RecordType)} /></label>
       <label>{t('主机名', 'Name')}<input name="name" placeholder="@" value={name} onChange={event => setName(event.target.value)} spellCheck={false} /></label>
       <label>TTL<input name="ttl" type="number" min={60} max={86400} defaultValue={record?.ttl ?? 3600} required /></label>
       {needsPriority(type) && <label>{t('优先级', 'Priority')}<input name="priority" type="number" min={0} max={65535} defaultValue={record?.priority ?? (type === 'MX' ? 10 : 0)} required /></label>}

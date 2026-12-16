@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -152,16 +153,14 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
               <input ref={input} id="home-domain" value={name} maxLength={253} placeholder="yourname"
                 autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy || claiming}
                 onChange={event => updateName(event.target.value)} />
-              <select aria-label={t('域名后缀', 'Domain suffix')} value={root?.id ?? ''}
-                disabled={!root || busy || claiming} onChange={event => {
-                  setRootId(event.target.value)
+              <ChoiceSelect aria-label={t('域名后缀', 'Domain suffix')} value={root?.id ?? ''}
+                placeholder=".feok.uk" options={rootDomains.map(item => ({ value: item.id, label: '.' + item.domain }))}
+                disabled={!root || busy || claiming} onValueChange={value => {
+                  setRootId(value)
                   setResult(undefined)
                   setError('')
                   setShowLogin(false)
-                }}>
-                {!root && <option value="">.feok.uk</option>}
-                {rootDomains.map(item => <option value={item.id} key={item.id}>.{item.domain}</option>)}
-              </select>
+                }} />
               <button type="submit" className="button button-primary" disabled={!root || busy || claiming || !session}>
                 {busy ? t('查询中', 'Checking') : t('查询域名', 'Check name')} <ArrowRight size={17} aria-hidden />
               </button>

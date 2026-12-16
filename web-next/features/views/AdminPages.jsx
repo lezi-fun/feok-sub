@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, toNumber, useI18n, useToast } from '@/features/hooks'
@@ -327,17 +328,18 @@ export default observer(function AdminPages(props) {
                   </label>
                   <label className="y-field">
                     <span className="y-field-label">{t('uiAdmin2.pages.fields.category')}</span>
-                    <select
-                      required={true}
+                    <ChoiceSelect
+                      required
                       value={formData.value.category ?? ''}
-                      onChange={($event) => {
-                        formData.value.category = $event.currentTarget.value
+                      onValueChange={value => {
+                        formData.value.category = value
                       }}
                       className="select select-bordered w-full"
-                    >
-                      <option value="company">{t('admin.pageManagement.category.company')}</option>
-                      <option value="resources">{t('admin.pageManagement.category.resources')}</option>
-                    </select>
+                      options={[
+                        { value: 'company', label: t('admin.pageManagement.category.company') },
+                        { value: 'resources', label: t('admin.pageManagement.category.resources') },
+                      ]}
+                    />
                   </label>
                 </div>
                 <label className="y-field">

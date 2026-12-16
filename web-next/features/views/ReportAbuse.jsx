@@ -1,10 +1,11 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, useRoute, useI18n, Message } from '@/features/hooks'
-import { Check, ChevronDown, CircleAlert } from 'lucide-react'
+import { Check, CircleAlert } from 'lucide-react'
 import axios from '../utils/axios'
 import { ABUSE_EMAIL } from '../config/links'
 export default observer(function ReportAbuse(props) {
@@ -292,26 +293,14 @@ export default observer(function ReportAbuse(props) {
                   />
                   {rootDomains.value.length ? (
                     <span className="relative flex shrink-0 items-center border-l border-y-line-strong">
-                      <select
+                      <ChoiceSelect
                         aria-label={t('report.suffixLabel')}
                         value={selectedRootDomain.value ?? ''}
-                        onChange={($event) => {
-                          selectedRootDomain.value = $event.currentTarget.value
+                        onValueChange={value => {
+                          selectedRootDomain.value = Number(value)
                         }}
-                        className={
-                          'h-full max-w-[11rem] cursor-pointer appearance-none bg-transparent pl-3 pr-8 text-[15px] font-medium text-y-muted outline-none sm:max-w-none'
-                        }
-                      >
-                        {(rootDomains.value ?? []).map((domain) => (
-                          <option key={domain.id} value={domain.id} className="bg-y-surface">
-                            .{domain.domain}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        size={16}
-                        strokeWidth={1.5}
-                        className="pointer-events-none absolute right-3 text-y-faint"
+                        className="suffix-choice h-full max-w-[11rem] bg-transparent px-3 text-y-muted"
+                        options={rootDomains.value.map(domain => ({ value: domain.id, label: '.' + domain.domain }))}
                       />
                     </span>
                   ) : (

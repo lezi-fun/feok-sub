@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, useMount, toNumber, useI18n, useToast } from '@/features/hooks'
@@ -277,19 +278,20 @@ export default observer(function AdminAnnouncements(props) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="y-field">
                   <span className="y-field-label">{t('uiAdmin2.announcements.fields.type')}</span>
-                  <select
-                    required={true}
+                  <ChoiceSelect
+                    required
                     value={form.value.type ?? ''}
-                    onChange={($event) => {
-                      form.value.type = $event.currentTarget.value
+                    onValueChange={value => {
+                      form.value.type = value
                     }}
                     className="select select-bordered w-full"
-                  >
-                    <option value="general">{t('announcement.general')}</option>
-                    <option value="maintenance">{t('announcement.maintenance')}</option>
-                    <option value="update">{t('announcement.update')}</option>
-                    <option value="important">{t('announcement.important')}</option>
-                  </select>
+                    options={[
+                      { value: 'general', label: t('announcement.general') },
+                      { value: 'maintenance', label: t('announcement.maintenance') },
+                      { value: 'update', label: t('announcement.update') },
+                      { value: 'important', label: t('announcement.important') },
+                    ]}
+                  />
                 </label>
                 <label className="y-field">
                   <span className="y-field-label">{t('uiAdmin2.announcements.fields.priority')}</span>

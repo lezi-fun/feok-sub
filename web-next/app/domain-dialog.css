@@ -30,7 +30,7 @@ body:has(.create-domain[open]) { overflow: hidden; }
 .create-field > :is(label,span) { font-size: 14px; font-weight: 550; }
 .owner-search { position: relative; }
 .owner-search > svg { position: absolute; left: 13px; top: 15px; color: var(--muted); }
-.owner-search input, .domain-compose, .term-detail select, .owner-choice {
+.owner-search input, .domain-compose, .term-detail .choice-select, .owner-choice {
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: 11px; min-width: 0;
 }
 .owner-search input { width: 100%; padding: 0 12px 0 39px; height: 46px; }
@@ -50,14 +50,13 @@ body:has(.create-domain[open]) { overflow: hidden; }
 .owner-info > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .owner-info small { font-size: 12px; color: var(--muted); }
 .domain-compose { display: flex; align-items: center; height: 46px; font-family: var(--geist-mono), monospace; }
-.domain-compose input, .domain-compose select { min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 11px; }
+.domain-compose input, .domain-compose .choice-select { min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 11px; }
 .domain-compose input { flex: 1; width: 0; }
-.domain-compose select { max-width: 55%; color: var(--accent); border-left: 1px solid var(--line); }
-.domain-compose select option { background: var(--surface); color: var(--ink); }
-.domain-compose:focus-within, .owner-search input:focus, .term-detail select:focus {
+.domain-compose .choice-select { max-width: 55%; color: var(--accent); border-left: 1px solid var(--line); }
+.domain-compose:focus-within, .owner-search input:focus, .term-detail .choice-select:focus {
   border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.portal .create-domain :is(input,select):focus-visible { outline: none; }
+.portal .create-domain :is(input,.choice-select):focus-visible { outline: none; }
 .domain-terms { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .domain-terms button {
   min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -72,7 +71,7 @@ body:has(.create-domain[open]) { overflow: hidden; }
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   font-size: 14px; color: var(--muted); min-height: 44px;
 }
-.term-detail select { padding: 6px 12px; min-width: 100px; height: 40px; color: var(--ink); }
+.term-detail .choice-select { padding: 6px 12px; min-width: 100px; height: 40px; color: var(--ink); }
 .domain-review { padding: 12px 14px; background: var(--raised); border-radius: 11px; }
 .domain-review span { overflow-wrap: anywhere; color: var(--ink); font-size: 13px; }
 .domain-review strong { color: var(--accent); flex: none; font-weight: 550; }
@@ -82,7 +81,7 @@ body:has(.create-domain[open]) { overflow: hidden; }
   .create-domain header { padding-block: 13px; }
   .create-domain footer { padding: 12px var(--pad) max(15px, env(safe-area-inset-bottom)); }
   .create-domain footer .button-primary { flex: 1; }
-  .create-domain :is(input,select) { font-size: 16px; }
+  .create-domain :is(input,.choice-select) { font-size: 16px; }
   .create-fields { gap: 14px; padding-block: 16px; }
   .domain-terms button { gap: 5px; }
   .recent-domain .lifetime-label { padding-inline: 4px; font-size: 11px; }

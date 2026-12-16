@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -591,22 +592,17 @@ export default observer(function AdminSponsors(props) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="y-field">
                   <span className="y-field-label">{t('sponsorAdmin.modal.tier')}</span>
-                  <select
+                  <ChoiceSelect
                     value={form.value.tier ?? ''}
-                    onChange={($event) => {
-                      form.value.tier = $event.currentTarget.value
+                    onValueChange={value => {
+                      form.value.tier = value
                       clearFieldError('tier')
                     }}
                     className={clsx('select select-bordered w-full', {
                       'select-error': fieldError.value === 'tier',
                     })}
-                  >
-                    {(TIERS ?? []).map((tier) => (
-                      <option key={tier} value={tier}>
-                        {t(`sponsor.tierSingle.${tier}`)}
-                      </option>
-                    ))}
-                  </select>
+                    options={TIERS.map(tier => ({ value: tier, label: t(`sponsor.tierSingle.${tier}`) }))}
+                  />
                 </label>
                 <label className="y-field">
                   <span className="y-field-label">{t('sponsorAdmin.modal.order')}</span>

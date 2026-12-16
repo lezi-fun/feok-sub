@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Activity, BadgePercent, Clock, FileText, Flag, Gauge, Gift, Globe2, Handshake, HeartHandshake,
-  LayoutDashboard, ListTree, Megaphone, Network, Receipt, Server, Settings, ShieldCheck,
+  Activity, ArrowLeft, ArrowUpRight, BadgePercent, BookOpen, ChevronRight, Clock, FileText, Flag, Gauge, Gift, Globe2, Handshake, Heart, HeartHandshake, Home,
+  LayoutDashboard, ListTree, Megaphone, Network, Radio, Receipt, Server, Settings, ShieldCheck,
   ShoppingCart, Ticket, User, Users, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from './providers'
@@ -38,29 +38,56 @@ const admin: Item[] = [
   ['/admin/settings', '系统设置', 'Settings', Settings],
 ]
 
-export function Navigation({ mode }: { mode: 'workspace' | 'admin' | 'drawer' }) {
+const resources: Item[] = [
+  ['/pages/documentation', '文档', 'Docs', BookOpen],
+  ['/status', '状态', 'Status', Radio],
+  ['/announcements', '公告', 'News', Megaphone],
+  ['/domain-health', '域名健康', 'Domain health', Activity],
+  ['/sponsor', '赞助', 'Sponsors', Heart],
+]
+
+export const repository = 'https://github.com/lezi-fun/feok-sub'
+
+function isCurrent(path: string, url: string) {
+  if (url === '/pages/documentation') return path === '/docs' || path.startsWith('/pages/')
+  if (url === '/domains' && path === '/pending-domains') return true
+  return path === url || (url !== '/' && url !== '/admin' && path.startsWith(url + '/'))
+}
+
+// Both layouts use the same destinations, role checks and versioned dashboard URL.
+export function Navigation({ mobile = false }: { mobile?: boolean }) {
   const { t, session } = useUi()
-  const pathname = usePathname()
+  const path = usePathname()
+  const isAdmin = session?.user?.is_admin
+  const inAdmin = isAdmin && (path === '/admin' || path.startsWith('/admin/'))
   const items = (list: Item[]) => list.map(([url, zh, en, Icon]) => {
-    const current = pathname === url || (url !== '/admin' && pathname.startsWith(url + '/'))
     const dashboard = url === '/dashboard'
+    const label = t(zh, en)
     return <Link key={url} href={dashboard ? dashboardHref : url} prefetch={dashboard ? false : null}
-      aria-current={current ? 'page' : undefined}
-      className={mode === 'workspace' ? undefined : 'sheet-link'}>
-      <Icon size={mode === 'workspace' ? 16 : 18} strokeWidth={1.7} aria-hidden />{t(zh, en)}
+      aria-current={isCurrent(path, url) ? 'page' : undefined} title={label} className="sheet-link">
+      <Icon size={18} strokeWidth={1.7} aria-hidden /><span>{label}</span>
     </Link>
   })
-  if (mode === 'workspace') return <>{items(workspace)}
-    {session?.user?.is_admin && <Link href="/admin"><ShieldCheck size={16} aria-hidden />{t('管理后台', 'Admin')}</Link>}
-  </>
   return <>
-    {mode === 'drawer' && <>
+    {!mobile && items([['/', '首页', 'Home', Home]])}
+    {session?.signedIn && (mobile || !inAdmin) && <>
       <h2 className="sheet-heading">{t('工作区', 'Workspace')}</h2>
       {items(workspace)}
+      {isAdmin && !mobile && <Link href="/admin" className="sheet-link" title={t('管理后台', 'Administration')}>
+        <ShieldCheck size={18} strokeWidth={1.7} aria-hidden /><span>{t('管理后台', 'Administration')}</span>
+        <ChevronRight className="nav-arrow" size={15} aria-hidden />
+      </Link>}
     </>}
-    {session?.user?.is_admin && <>
+    {isAdmin && (mobile || inAdmin) && <>
+      {!mobile && items([['/dashboard', '返回工作区', 'Back to workspace', ArrowLeft]])}
       <h2 className="sheet-heading">{t('管理后台', 'Administration')}</h2>
       {items(admin)}
     </>}
+    <h2 className="sheet-heading">{mobile ? t('主导航', 'Main navigation') : t('站点', 'Site')}</h2>
+    {mobile && items([['/', '返回首页', 'Home', Home]])}
+    {items(resources)}
+    <a href={repository} className="sheet-link" title="GitHub">
+      <ArrowUpRight size={18} aria-hidden /><span>GitHub</span>
+    </a>
   </>
 }

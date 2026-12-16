@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
@@ -777,20 +778,21 @@ export default observer(function AdminRootDomains(props) {
                     <label htmlFor="root-domain-min-level" className="y-field-label">
                       {t('uiAdmin1.rootDomains.form.minLevel')}
                     </label>
-                    <select
+                    <ChoiceSelect
                       id="root-domain-min-level"
                       value={formData.value.min_user_level ?? ''}
-                      onChange={($event) => {
-                        formData.value.min_user_level = $event.currentTarget.value
+                      onValueChange={value => {
+                        formData.value.min_user_level = value
                       }}
                       className="select select-bordered w-full"
-                    >
-                      <option value="normal">{t('uiAdmin1.rootDomains.form.levels.normal')}</option>
-                      <option value="basic">{t('uiAdmin1.rootDomains.form.levels.basic')}</option>
-                      <option value="member">{t('uiAdmin1.rootDomains.form.levels.member')}</option>
-                      <option value="regular">{t('uiAdmin1.rootDomains.form.levels.regular')}</option>
-                      <option value="leader">{t('uiAdmin1.rootDomains.form.levels.leader')}</option>
-                    </select>
+                      options={[
+                        { value: 'normal', label: t('uiAdmin1.rootDomains.form.levels.normal') },
+                        { value: 'basic', label: t('uiAdmin1.rootDomains.form.levels.basic') },
+                        { value: 'member', label: t('uiAdmin1.rootDomains.form.levels.member') },
+                        { value: 'regular', label: t('uiAdmin1.rootDomains.form.levels.regular') },
+                        { value: 'leader', label: t('uiAdmin1.rootDomains.form.levels.leader') },
+                      ]}
+                    />
                     <span className="y-field-hint">{t('uiAdmin1.rootDomains.form.minLevelHint')}</span>
                   </div>
                   <div className="y-field">

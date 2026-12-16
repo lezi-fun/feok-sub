@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, useMount, toNumber, useI18n } from '@/features/hooks'
@@ -521,38 +522,32 @@ export default observer(function AdminCyberPanel(props) {
             <div className="y-panel-header">
               <h2 className="text-base font-semibold text-y-text">{t('admin.cpAccounts')}</h2>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <select
+                <ChoiceSelect
                   aria-label={t('admin.status')}
                   value={accountFilter.value.status ?? ''}
-                  onChange={($event) => {
-                    accountFilter.value.status = $event.currentTarget.value
-                    fetchAccounts($event)
+                  onValueChange={value => {
+                    accountFilter.value.status = value
+                    fetchAccounts()
                   }}
                   className="select select-bordered select-sm"
-                >
-                  <option value={''}>{t('admin.cpAllStatuses')}</option>
-                  {(accountStatuses ?? []).map((status) => (
-                    <option key={status} value={status}>
-                      {accountStatusLabel(status)}
-                    </option>
-                  ))}
-                </select>
-                <select
+                  options={[
+                    { value: '', label: t('admin.cpAllStatuses') },
+                    ...accountStatuses.map(status => ({ value: status, label: accountStatusLabel(status) })),
+                  ]}
+                />
+                <ChoiceSelect
                   aria-label={t('admin.cpServer')}
                   value={accountFilter.value.server_id ?? ''}
-                  onChange={($event) => {
-                    accountFilter.value.server_id = $event.currentTarget.value
-                    fetchAccounts($event)
+                  onValueChange={value => {
+                    accountFilter.value.server_id = value
+                    fetchAccounts()
                   }}
                   className="select select-bordered select-sm"
-                >
-                  <option value={''}>{t('admin.cpAllServers')}</option>
-                  {(servers.value ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: t('admin.cpAllServers') },
+                    ...(servers.value ?? []).map(server => ({ value: server.id, label: server.name })),
+                  ]}
+                />
               </div>
             </div>
             {accountsLoading.value ? (

@@ -4,7 +4,6 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'rea
 import { usePathname, useRouter } from 'next/navigation'
 import { observer } from 'mobx-react-lite'
 import { CircleCheck, CircleAlert, Info, X } from 'lucide-react'
-import { Navigation } from '@/components/navigation'
 import { Workspace } from '@/components/workspace'
 import { useUi } from '@/components/providers'
 import { ToastContext } from './hooks'
@@ -66,10 +65,8 @@ function Frame({ kind, children }) {
     <div className="portal" data-theme={theme === 'light' ? 'feok-light' : 'feok'}
       data-path={path}>
       {kind === 'account' ? <Workspace>{children}</Workspace> :
-        kind === 'admin' ? <div className="admin-frame">
-          <nav className="admin-rail" aria-label={t('管理后台', 'Administration')}><Navigation mode="admin" /></nav>
-          <div className="admin-content">{children}</div>
-        </div> : kind === 'docs' ? <Documentation>{children}</Documentation> : children}
+        kind === 'admin' ? <div className="admin-content">{children}</div> :
+        kind === 'docs' ? <Documentation>{children}</Documentation> : children}
       {message && <div className="view-toast" key={message.text} data-tone={message.tone}
         role={message.tone === 'error' ? 'alert' : 'status'}>
         <ToastIcon size={18} aria-hidden /><span>{message.text}</span>

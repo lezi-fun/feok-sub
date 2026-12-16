@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { useRef } from 'react'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
@@ -470,21 +471,16 @@ export default observer(function AdminPartnerApplications(props) {
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-2">
                       <span className="sr-only">{t('partnerAdmin.fields.status')}</span>
-                      <select
+                      <ChoiceSelect
                         value={app.status}
                         disabled={busy[app.id]}
                         aria-label={t('partnerAdmin.fields.status')}
-                        onChange={($event) => {
-                          changeStatus(app, $event.target.value)
+                        onValueChange={value => {
+                          changeStatus(app, value)
                         }}
                         className="select select-bordered select-sm"
-                      >
-                        {(statusKeys ?? []).map((key) => (
-                          <option key={key} value={key}>
-                            {statusLabel(key)}
-                          </option>
-                        ))}
-                      </select>
+                        options={statusKeys.map(key => ({ value: key, label: statusLabel(key) }))}
+                      />
                     </label>
                     <button
                       type="button"

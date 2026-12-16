@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, useMount, toNumber, useI18n, useToast, Dynamic } from '@/features/hooks'
@@ -363,19 +364,20 @@ export default observer(function AdminCoupons(props) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="y-field">
                   <span className="y-field-label">{t('uiAdmin2.coupons.fields.type')}</span>
-                  <select
+                  <ChoiceSelect
                     disabled={showEditModal.value}
-                    required={true}
+                    required
                     value={form.value.discount_type ?? ''}
-                    onChange={($event) => {
-                      form.value.discount_type = $event.currentTarget.value
+                    onValueChange={value => {
+                      form.value.discount_type = value
                     }}
                     className="select select-bordered w-full"
-                  >
-                    <option value="quota_increase">{t('admin.quotaIncrease')}</option>
-                    <option value="percentage">{t('admin.percentage')}</option>
-                    <option value="fixed">{t('admin.fixed')}</option>
-                  </select>
+                    options={[
+                      { value: 'quota_increase', label: t('admin.quotaIncrease') },
+                      { value: 'percentage', label: t('admin.percentage') },
+                      { value: 'fixed', label: t('admin.fixed') },
+                    ]}
+                  />
                 </label>
                 {form.value.discount_type === 'quota_increase' ? (
                   <label className="y-field">

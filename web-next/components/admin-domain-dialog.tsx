@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { CalendarDays, Check, ChevronRight, Globe2, Infinity as Infinite, LoaderCircle, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Domain } from '@/lib/api'
@@ -156,11 +157,10 @@ export function AdminDomainDialog({ onCancel, onCreated }: Props) {
             <input ref={nameField} id="admin-domain-subdomain" value={name} placeholder="studio"
               maxLength={63} spellCheck={false} autoComplete="off" autoCapitalize="none"
               onChange={event => setName(event.target.value)} aria-invalid={!!label && !valid} />
-            <select id="admin-domain-root" value={root?.id ?? ''} aria-label={t('根域名', 'Root domain')}
-              onChange={event => setRootId(Number(event.target.value))}>
-              <option value="" disabled>{roots.loading ? '…' : t('选择后缀', 'Select suffix')}</option>
-              {options.map(item => <option value={item.id} key={item.id}>.{item.domain}</option>)}
-            </select>
+            <ChoiceSelect id="admin-domain-root" value={root?.id ?? ''} aria-label={t('根域名', 'Root domain')}
+              placeholder={roots.loading ? '…' : t('选择后缀', 'Select suffix')}
+              options={options.map(item => ({ value: item.id, label: '.' + item.domain }))}
+              onValueChange={value => { setRootId(Number(value)); setError('') }} />
           </div>
           {roots.error ? <button className="text-button" type="button" onClick={roots.reload}>{t('重新加载后缀', 'Retry loading suffixes')}</button>
             : !roots.loading && !options.length ? <small>{t('请先在根域名管理中启用后缀。', 'Enable a root domain first.')}</small> : null}
@@ -182,9 +182,9 @@ export function AdminDomainDialog({ onCancel, onCreated }: Props) {
           <div className="term-detail" key={String(lifetime)}>
             {lifetime ? <span>{t('无到期日，无需续费。', 'No expiration or renewal required.')}</span>
               : <><label htmlFor="admin-domain-years">{t('注册年限', 'Duration')}</label>
-                <select id="admin-domain-years" value={years} onChange={event => setYears(Number(event.target.value))}>
-                  {Array.from({ length: 10 }, (_, i) => <option key={i} value={i+1}>{term(i+1)}</option>)}
-                </select></>}
+                <ChoiceSelect id="admin-domain-years" value={years}
+                  options={Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: term(i + 1) }))}
+                  onValueChange={value => { setYears(Number(value)); setError('') }} /></>}
           </div>
         </div>
         <div className="domain-review" aria-live="polite">

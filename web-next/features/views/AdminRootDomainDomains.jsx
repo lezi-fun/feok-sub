@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
@@ -366,21 +367,14 @@ export default observer(function AdminRootDomainDomains(props) {
                 </p>
                 <label className="flex items-center gap-2 text-xs text-y-muted">
                   <span>{t('pagination.perPage')}</span>
-                  <select
+                  <ChoiceSelect
                     value={pagination.value.page_size}
-                    onChange={($event) => {
-                      changePageSize(Number($event.target.value))
+                    onValueChange={value => {
+                      changePageSize(Number(value))
                     }}
                     className="select select-bordered select-sm h-8 min-h-0 font-mono text-xs"
-                  >
-                    {(pageSizeOptions ?? []).map((n) => (
-                      <option key={n} value={n}>
-                        {t('pagination.perPageOption', {
-                          n,
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    options={pageSizeOptions.map(n => ({ value: n, label: t('pagination.perPageOption', { n }) }))}
+                  />
                 </label>
               </div>
               {pagination.value.total_pages > 1 ? (

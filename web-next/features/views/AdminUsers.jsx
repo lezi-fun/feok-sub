@@ -1,5 +1,6 @@
 'use client'
 
+import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -540,17 +541,18 @@ export default observer(function AdminUsers(props) {
               </label>
               <label className="y-field">
                 <span className="y-field-label">{t('uiAdmin2.users.fields.status')}</span>
-                <select
+                <ChoiceSelect
                   value={editForm.value.status ?? ''}
-                  onChange={($event) => {
-                    editForm.value.status = $event.currentTarget.value
+                  onValueChange={value => {
+                    editForm.value.status = value
                   }}
                   className="select select-bordered w-full"
-                >
-                  <option value="active">{t('uiAdmin2.users.status.active')}</option>
-                  <option value="frozen">{t('uiAdmin2.users.status.frozen')}</option>
-                  <option value="banned">{t('uiAdmin2.users.status.banned')}</option>
-                </select>
+                  options={[
+                    { value: 'active', label: t('uiAdmin2.users.status.active') },
+                    { value: 'frozen', label: t('uiAdmin2.users.status.frozen') },
+                    { value: 'banned', label: t('uiAdmin2.users.status.banned') },
+                  ]}
+                />
               </label>
               <label className="flex cursor-pointer items-start gap-3 rounded-md border border-y-line px-4 py-3">
                 <input

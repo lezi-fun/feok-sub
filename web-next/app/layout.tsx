@@ -2,13 +2,14 @@ import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/providers'
-import { Footer, Header } from '@/components/site-shell'
+import { Footer, SiteNavigation } from '@/components/site-shell'
 import '../features/system.css'
 import '../features/details.css'
 import './globals.css'
 import './navigation.css'
 import './motion.css'
 import './domain-dialog.css'
+import './choice-select.css'
 
 const geist = localFont({
   src: [
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="zh-CN" data-theme="dark">
       <body className={`${geist.variable} ${mono.variable}`}>
         <Providers>
-          <Header />
-          <main id="main-content">{children}</main>
-          <Footer />
+          <SiteNavigation />
+          <div className="site-content">
+            <main id="main-content">{children}</main>
+            <Footer />
+          </div>
         </Providers>
       </body>
     </html>
