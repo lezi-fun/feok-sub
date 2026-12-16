@@ -247,21 +247,21 @@ func (h *DomainHandler) WhoisDomain(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"full_domain":           domain.FullDomain,
-		"status":                domain.Status,
-		"registered_at":         domain.RegisteredAt,
-		"expires_at":            domain.ToResponse().ExpiresAt,
-		"is_lifetime":           domain.IsLifetime(),
-		"suspended_at":          domain.SuspendedAt,
-		"suspend_reason":        domain.SuspendReason,
+		"full_domain":               domain.FullDomain,
+		"status":                    domain.Status,
+		"registered_at":             domain.RegisteredAt,
+		"expires_at":                domain.ToResponse().ExpiresAt,
+		"is_lifetime":               domain.IsLifetime(),
+		"suspended_at":              domain.SuspendedAt,
+		"suspend_reason":            domain.SuspendReason,
 		"first_failed_at":           domain.FirstFailedAt,
 		"days_until_suspension":     daysUntilSuspension,
 		"days_until_deletion":       daysUntilDeletion,
 		"first_ssl_failed_at":       domain.FirstSSLFailedAt,
 		"ssl_days_until_suspension": sslDaysUntilSuspension,
 		"ssl_days_until_deletion":   sslDaysUntilDeletion,
-		"nameservers":           nameservers,
-		"scan":                  scanInfo,
+		"nameservers":               nameservers,
+		"scan":                      scanInfo,
 	})
 }
 
@@ -460,7 +460,7 @@ func (h *DomainHandler) RegisterDomain(c *gin.Context) {
 				"dns_synced":              false,
 				"dns_sync_error":          nil,
 				"first_failed_at":         nil,
-			"first_ssl_failed_at":     nil,
+				"first_ssl_failed_at":     nil,
 				"suspended_at":            nil,
 				"suspend_reason":          nil,
 				"deleted_at":              nil,
@@ -2668,7 +2668,7 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 				"dns_synced":              false,
 				"dns_sync_error":          nil,
 				"first_failed_at":         nil,
-			"first_ssl_failed_at":     nil,
+				"first_ssl_failed_at":     nil,
 				"suspended_at":            nil,
 				"suspend_reason":          nil,
 				"deleted_at":              nil,
