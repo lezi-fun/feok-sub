@@ -38,6 +38,7 @@ gmysql-ssl=no
 primary=no
 secondary=no
 enable-lua-records=yes
+enable-lua-record-updates=yes
 expand-alias=yes
 resolver=8.8.8.8
 zone-cache-refresh-interval=30
@@ -54,8 +55,15 @@ cache-ttl=20
   （2026-12-16 bravo/charlie 漏配此项，用户 chat/bot.feok.uk
   绑 CF Pages 一直拿不到证书；alpha 的 compose 里一直有
   `PDNS_resolver`，重建 bravo/charlie 时文档漏了这一行）。
-- 三台 PowerDNS 版本保持一致（现行 5.1.x，PowerDNS 官方源
-  auth-51），避免 schema 差异。
+- 三台 PowerDNS 版本保持一致（现行 5.1.8，PowerDNS 官方源
+  auth-51），避免 schema 差异。alpha 容器镜像自建
+  （deploy/pdns，Ubuntu 24.04 + 官方源；pschiffe/pdns-mysql
+  的 Fedora 包停在 5.1.5，2026-12-16 换自建镜像升 5.1.8）。
+  入口脚本必须用 bash：compose 里 PDNS_local-address 等带连字符
+  的变量名会被 dash 丢弃，配置会缺 local-address/enable-lua-*
+  等关键项。enable-lua-record-updates 三台都开：面板经 alpha
+  API 写根域 LUA CNAME 依赖它，bravo/charlie 无 API 监听，
+  开着只为配置对齐。
 - MariaDB 只绑 127.0.0.1 与 tailnet IP，账号按节点 tailnet IP
   分别授权；alpha 宕机时 bravo/charlie 仍可应答已有数据
   （连接池有缓存），但新记录无法写入。

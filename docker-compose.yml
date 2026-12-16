@@ -64,7 +64,8 @@ services:
   # PowerDNS 权威 DNS 服务器
   # 启用方式: docker compose --profile powerdns up -d
   powerdns:
-    image: pschiffe/pdns-mysql:latest
+    image: feok-pdns:5.1.8
+    build: ./deploy/pdns
     container_name: feok-powerdns
     restart: unless-stopped
     profiles: [powerdns]
