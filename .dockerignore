@@ -72,8 +72,10 @@ docker-deploy.sh
 test-*.sh
 backup_*
 
-# The frontend has a separate build context.
-web/
+# The frontend has a separate build context; prod image still copies prebuilt web/dist.
+web/*
+!web/dist
+!web/dist/**
 web-next/
 
 web-next/node_modules/
