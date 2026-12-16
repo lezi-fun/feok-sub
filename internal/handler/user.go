@@ -1,12 +1,10 @@
 package handler
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +17,6 @@ import (
 	"opendomain/internal/middleware"
 	"opendomain/internal/models"
 	"opendomain/internal/services"
-	"opendomain/pkg/logger"
 	"opendomain/pkg/timeutil"
 )
 
@@ -28,35 +25,6 @@ type UserHandler struct {
 	rdb    *redis.Client
 	cfg    *config.Config
 	mailer *services.Mailer
-}
-
-// Login throttling: cap failed attempts per IP and per account within a window.
-const (
-	loginRateWindow    = 15 * time.Minute
-	loginMaxPerIP      = 20
-	loginMaxPerAccount = 10
-)
-
-// allowLogin attempts fails open when Redis is unavailable (a total login
-// outage would be worse than briefly losing the throttle), matching the
-// behavior of the other rate limiters in this package.
-func (h *UserHandler) allowLogin(ctx context.Context, ip, email string) bool {
-	if h.rdb == nil {
-		return true
-	}
-	rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	perIP, err := incrRateWindow(rctx, h.rdb, "login:rate:ip:"+ip, loginRateWindow)
-	if err != nil {
-		logger.Warnf("login rate limit: redis unavailable, allowing request: %v", err)
-		return true
-	}
-	perAccount, err := incrRateWindow(rctx, h.rdb, "login:rate:acct:"+hashEmailToken(strings.ToLower(email)), loginRateWindow)
-	if err != nil {
-		logger.Warnf("login rate limit: redis unavailable, allowing request: %v", err)
-		return true
-	}
-	return perIP <= loginMaxPerIP && perAccount <= loginMaxPerAccount
 }
 
 func NewUserHandler(db *gorm.DB, rdb *redis.Client, cfg *config.Config, mailer *services.Mailer) *UserHandler {
@@ -184,71 +152,6 @@ func (h *UserHandler) Register(c *gin.Context) {
 		"message":                 middleware.T(c, "success.user_created"),
 		"user":                    user.ToResponse(),
 		"email_verification_sent": verificationSent,
-	})
-}
-
-// Login 用户登录
-// @Summary 用户登录
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param request body models.UserLoginRequest true "登录信息"
-// @Success 200 {object} map[string]interface{}
-// @Router /api/auth/login [post]
-func (h *UserHandler) Login(c *gin.Context) {
-	var req models.UserLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": middleware.T(c, "error.validation")})
-		return
-	}
-
-	// 登录频率限制（按 IP + 账号），防止暴力破解/撞库
-	if !h.allowLogin(c.Request.Context(), reporterIP(c), req.Email) {
-		c.Header("Retry-After", strconv.Itoa(int(loginRateWindow.Seconds())))
-		c.JSON(http.StatusTooManyRequests, gin.H{
-			"error": middleware.T(c, "auth.login_rate_limited"),
-			"code":  "rate_limited",
-		})
-		return
-	}
-
-	// 查找用户
-	var user models.User
-	if err := h.db.Where("email = ?", req.Email).First(&user).Error; err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.T(c, "error.invalid_credentials")})
-		return
-	}
-
-	// 验证密码
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.T(c, "error.invalid_credentials")})
-		return
-	}
-
-	// 检查账号状态
-	if user.Status != "active" {
-		c.JSON(http.StatusForbidden, gin.H{"error": middleware.T(c, "error.forbidden")})
-		return
-	}
-
-	// 更新最后登录信息
-	now := timeutil.Now()
-	clientIP := c.ClientIP()
-	user.LastLoginAt = &now
-	user.LastLoginIP = &clientIP
-	h.db.Save(&user)
-
-	// 生成 JWT token
-	token, err := generateToken(&user, h.cfg)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": middleware.T(c, "error.internal_server")})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message": middleware.T(c, "success.login"),
-		"token":   token,
-		"user":    user.ToResponse(),
 	})
 }
 

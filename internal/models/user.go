@@ -48,12 +48,6 @@ type UserRegisterRequest struct {
 	InviteCode *string `json:"invite_code,omitempty"`
 }
 
-// UserLoginRequest 用户登录请求
-type UserLoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
-}
-
 // UserResponse 用户响应
 type UserResponse struct {
 	ID                uint       `json:"id"`

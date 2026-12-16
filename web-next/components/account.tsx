@@ -50,16 +50,13 @@ function OAuthProgress({ opening = false, failed = false }: { opening?: boolean;
   </section>
 }
 
-export function Login({ next, admin, register, oauthError }: {
+export function Login({ next, register, oauthError }: {
   oauthError?: boolean
   next?: string
-  admin?: boolean
   register?: boolean
 }) {
-  const { t, session, signIn, siteName } = useUi()
+  const { t, session, siteName } = useUi()
   const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const returnTo = localReturnPath(next)
   const [opening, setOpening] = useState(false)
 
@@ -72,25 +69,6 @@ export function Login({ next, admin, register, oauthError }: {
   useEffect(() => {
     if (session?.signedIn) router.replace(returnTo)
   }, [returnTo, router, session?.signedIn])
-
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const data = new FormData(event.currentTarget)
-    setError('')
-    setBusy(true)
-    try {
-      const response = await api<{ token: string }>('/auth/login', {
-        method: 'POST',
-        body: { email: data.get('email'), password: data.get('password') },
-      })
-      await signIn(response.token)
-    } catch (failure) {
-      setError(errorText(failure, t('登录失败，请检查登录信息。', 'Could not sign in. Check your credentials.')))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   if (opening) return <OAuthProgress opening />
 
@@ -113,13 +91,6 @@ export function Login({ next, admin, register, oauthError }: {
       }}>
       {t('使用 NodeLoc 继续', 'Continue with NodeLoc')} <ArrowRight size={17} aria-hidden />
     </a>
-    {admin && <form className="form-stack" onSubmit={login}>
-      <label>{t('电子邮件', 'Email')}<input type="email" name="email" autoComplete="username" required /></label>
-      <label>{t('密码', 'Password')}<input type="password" name="password" autoComplete="current-password" required /></label>
-      {error && <p role="alert" className="feedback error">{error}</p>}
-      <button className="button button-quiet" type="submit" disabled={busy}>{busy ? t('登录中', 'Signing in') : t('邮箱登录', 'Sign in by email')}</button>
-      <Link href="/forgot-password">{t('忘记密码', 'Forgot password')}</Link>
-    </form>}
     {register ? <Link href={'/login?next=' + encodeURIComponent(returnTo)}>{t('已有账户？登录', 'Already have an account? Sign in')}</Link>
       : <Link href={'/register?next=' + encodeURIComponent(returnTo)}>{t('创建账户', 'Create an account')}</Link>}
     <p className="fine-print"><Link href="/acceptable-use">{t('使用规则', 'Acceptable use policy')}</Link></p>
@@ -205,7 +176,7 @@ export function PasswordForm({ reset, token }: { reset?: boolean; token?: string
             {busy ? t('提交中', 'Submitting') : reset ? t('保存密码', 'Save password') : t('发送重设链接', 'Send reset link')}
           </button>
         </form>}
-    <Link href={missingToken ? '/forgot-password' : '/login?admin=1'}>{missingToken ? t('申请新链接', 'Request new link') : t('返回登录', 'Back to sign-in')}</Link>
+    <Link href={missingToken ? '/forgot-password' : '/login'}>{missingToken ? t('申请新链接', 'Request new link') : t('返回登录', 'Back to sign-in')}</Link>
   </AccountCard>
 }
 

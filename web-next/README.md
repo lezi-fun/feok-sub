@@ -40,7 +40,7 @@ location / {
 }
 ```
 
-上线后检查首页、`/dashboard`、`/admin`、`/pages/documentation` 和 `/health`。管理员邮箱登录入口为 `/login?admin=1`。旧的 `/domains/<id>/dns` 链接会转到同一域名的管理页。用户仍可通过 `/domains?d=<id>` 定位具体域名。
+上线后检查首页、`/dashboard`、`/admin`、`/pages/documentation` 和 `/health`。登录仅支持 NodeLoc OAuth。旧的 `/domains/<id>/dns` 链接会转到同一域名的管理页。用户仍可通过 `/domains?d=<id>` 定位具体域名。
 
 ### 更新后仍出现旧版仪表盘
 
