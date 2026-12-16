@@ -1,6 +1,6 @@
 'use client'
 
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react'
+import { LoaderCircle, Plus, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorText } from '@/lib/api'
 import { useJson } from '@/lib/client'
@@ -31,10 +31,16 @@ function needsPriority(type: RecordType) {
   return type === 'MX' || type === 'SRV'
 }
 
+interface DnssecStatus { enabled: boolean }
+
 export function DnsEditor({ domainId, onCount }: { domainId: number; onCount?: (count: number) => void }) {
   const { t } = useUi()
   const endpoint = `/dns/${domainId}/records`
   const { data, error: listError, loading, reload } = useJson<{ records: DnsRecord[] }>(endpoint, true)
+  const { data: dnssec, reload: reloadDnssec } = useJson<DnssecStatus>(`/domains/${domainId}/dnssec`, true)
+  const [pendingApexCname, setPendingApexCname] = useState<ReturnType<typeof valuesFrom>>()
+  const [enablingDnssec, setEnablingDnssec] = useState(false)
+  const [dialogError, setDialogError] = useState('')
   const [editing, setEditing] = useState<DnsRecord | 'new'>()
   const [deleting, setDeleting] = useState<DnsRecord>()
   const [busy, setBusy] = useState(false)
@@ -88,6 +94,42 @@ export function DnsEditor({ domainId, onCount }: { domainId: number; onCount?: (
     }
   }
 
+  // Apex CNAME is served via LUA synthesis; without DNSSEC signing Google
+  // Public DNS returns SERVFAIL for it, so require DNSSEC first.
+  async function saveRecord(form: ReturnType<typeof valuesFrom>) {
+    if (form.type === 'CNAME' && (form.name === '@' || form.name === '')) {
+      let enabled = dnssec?.enabled
+      if (enabled === undefined) {
+        try {
+          enabled = (await api<DnssecStatus>(`/domains/${domainId}/dnssec`, { authenticated: true })).enabled
+        } catch { enabled = undefined }
+      }
+      if (enabled === false) {
+        setDialogError('')
+        setPendingApexCname(form)
+        return
+      }
+    }
+    await perform('save', form)
+  }
+
+  async function enableDnssecAndSave() {
+    if (!pendingApexCname || enablingDnssec) return
+    setEnablingDnssec(true)
+    setDialogError('')
+    try {
+      await api(`/domains/${domainId}/dnssec/enable`, { method: 'POST', authenticated: true })
+      reloadDnssec()
+      const form = pendingApexCname
+      setPendingApexCname(undefined)
+      await perform('save', form)
+    } catch (failure) {
+      setDialogError(errorText(failure, t('开启 DNSSEC 失败，请重试。', 'Could not enable DNSSEC. Try again.')))
+    } finally {
+      setEnablingDnssec(false)
+    }
+  }
+
   return <section className="panel stack">
     <div className="section-heading">
       <div><h2>DNS {t('记录', 'records')}</h2><p className="muted">{t('添加或修改域名的解析记录。', 'Add or edit the records served by this domain.')}</p></div>
@@ -105,7 +147,27 @@ export function DnsEditor({ domainId, onCount }: { domainId: number; onCount?: (
     {listError ? <p className="feedback error" role="alert">{errorText(listError, t('无法加载 DNS 记录。', 'Could not load DNS records.'))}</p> : null}
     {loading && <p role="status">{t('正在加载记录。', 'Loading records.')}</p>}
     {editing && <RecordForm key={editing === 'new' ? 'new' : editing.id} record={editing === 'new' ? undefined : editing}
-      busy={busy} cancel={() => setEditing(undefined)} save={form => perform('save', form)} />}
+      busy={busy} dnssecEnabled={dnssec?.enabled} cancel={() => setEditing(undefined)} save={saveRecord} />}
+    {pendingApexCname && <div className="dnssec-dialog-scrim" onClick={() => { if (!enablingDnssec) setPendingApexCname(undefined) }}>
+      <div className="dnssec-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dnssec-dialog-title"
+        onClick={event => event.stopPropagation()}
+        onKeyDown={event => { if (event.key === 'Escape' && !enablingDnssec) setPendingApexCname(undefined) }}>
+        <div className="dnssec-dialog-icon"><ShieldAlert size={26} aria-hidden /></div>
+        <h3 id="dnssec-dialog-title">{t('根域 CNAME 需要先开启 DNSSEC', 'Apex CNAME requires DNSSEC')}</h3>
+        <p>{t('根域（@）CNAME 通过动态合成解析，未开启 DNSSEC 时 Google 等解析器会返回 SERVFAIL，网站将间歇无法访问。开启后我们会自动签名并同步 DS 记录到父域。',
+          'An apex (@) CNAME is answered by dynamic synthesis. Without DNSSEC, resolvers such as Google return SERVFAIL and the site becomes intermittently unreachable. Enabling it signs the zone and publishes the DS record to the parent automatically.')}</p>
+        {dialogError && <p className="feedback error" role="alert">{dialogError}</p>}
+        <div className="dnssec-dialog-actions">
+          <button type="button" className="button button-quiet" disabled={enablingDnssec}
+            onClick={() => setPendingApexCname(undefined)}>{t('取消', 'Cancel')}</button>
+          <button type="button" className="button button-primary" disabled={enablingDnssec} autoFocus
+            onClick={() => void enableDnssecAndSave()}>
+            {enablingDnssec ? <LoaderCircle size={16} className="spin" aria-hidden /> : <ShieldCheck size={16} aria-hidden />}
+            {enablingDnssec ? t('正在开启…', 'Enabling…') : t('一键开启 DNSSEC 并保存', 'Enable DNSSEC and save')}
+          </button>
+        </div>
+      </div>
+    </div>}
     {deleting && <div className="feedback stack">
       <p>{t('确认删除记录', 'Delete record')} <strong className="mono">{deleting.type} {deleting.name}</strong>?</p>
       <div className="row"><button type="button" className="button button-danger" disabled={busy} onClick={() => void perform('delete')}>{t('确认删除', 'Confirm deletion')}</button>
@@ -151,14 +213,17 @@ function valuesFrom(form: FormData, type: RecordType) {
   }
 }
 
-function RecordForm({ record, busy, cancel, save }: {
+function RecordForm({ record, busy, dnssecEnabled, cancel, save }: {
   record?: DnsRecord
   busy: boolean
+  dnssecEnabled?: boolean
   cancel: () => void
   save: (form: ReturnType<typeof valuesFrom>) => Promise<void>
 }) {
   const { t } = useUi()
   const [type, setType] = useState<RecordType>(record?.type ?? 'A')
+  const [name, setName] = useState(record?.name ?? '')
+  const apexCnameNeedsDnssec = type === 'CNAME' && (name.trim() === '' || name.trim() === '@') && dnssecEnabled === false
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -172,11 +237,14 @@ function RecordForm({ record, busy, cancel, save }: {
       <label>{t('类型', 'Type')}<select value={type} onChange={event => setType(event.target.value as RecordType)}>
         {recordTypes.map(value => <option value={value} key={value}>{value}</option>)}
       </select></label>
-      <label>{t('主机名', 'Name')}<input name="name" placeholder="@" defaultValue={record?.name ?? ''} spellCheck={false} /></label>
+      <label>{t('主机名', 'Name')}<input name="name" placeholder="@" value={name} onChange={event => setName(event.target.value)} spellCheck={false} /></label>
       <label>TTL<input name="ttl" type="number" min={60} max={86400} defaultValue={record?.ttl ?? 3600} required /></label>
       {needsPriority(type) && <label>{t('优先级', 'Priority')}<input name="priority" type="number" min={0} max={65535} defaultValue={record?.priority ?? (type === 'MX' ? 10 : 0)} required /></label>}
     </div>
     <label>{t('记录值', 'Value')}<input name="content" defaultValue={record?.content ?? ''} placeholder={examples[type]} spellCheck={false} required /></label>
+    {apexCnameNeedsDnssec && <p className="dnssec-hint"><ShieldAlert size={16} aria-hidden />
+      {t('该域名尚未开启 DNSSEC，保存根域 CNAME 前需要先开启，否则 Google 等解析器会返回 SERVFAIL。',
+        'DNSSEC is not enabled for this domain yet. It must be enabled before saving an apex CNAME, otherwise resolvers such as Google return SERVFAIL.')}</p>}
     {record && <div className="row"><input type="hidden" name="editing" value="1" /><input type="checkbox" id="dns-enabled" name="enabled" defaultChecked={record.is_active} /><label htmlFor="dns-enabled">{t('启用记录', 'Enable record')}</label></div>}
     <div className="row"><button type="submit" className="button button-primary" disabled={busy}>{busy ? t('保存中', 'Saving') : t('保存记录', 'Save record')}</button>
       <button type="button" className="button button-quiet" disabled={busy} onClick={cancel}>{t('取消', 'Cancel')}</button></div>

@@ -479,3 +479,46 @@ button:disabled, select:disabled, input:disabled { cursor: default; opacity: .65
   .spin, .l-loader-stroke { animation: none; }
   .l-loader-stroke { stroke-dashoffset: 0; opacity: 1; }
 }
+
+/* Apex CNAME / DNSSEC requirement dialog (Material 3 style) */
+.dnssec-hint {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 11px 14px; border-radius: 12px; font-size: .9rem; line-height: 1.55;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+}
+.dnssec-hint svg { flex: none; margin-top: 2px; color: var(--danger); }
+.dnssec-dialog-scrim {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 20px;
+  background: rgb(3 7 18 / .56);
+  animation: dnssec-scrim-in .18s ease-out;
+}
+.dnssec-dialog {
+  width: min(460px, 100%); max-height: 88dvh; overflow: auto;
+  display: grid; gap: 14px; padding: 26px 26px 20px;
+  border-radius: 28px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 24px 64px rgb(2 6 18 / .45), 0 4px 16px rgb(2 6 18 / .25);
+  animation: dnssec-dialog-in .22s cubic-bezier(.2, 0, 0, 1);
+}
+.dnssec-dialog-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+.dnssec-dialog h3 { font-size: 1.22rem; font-weight: 700; letter-spacing: -.02em; }
+.dnssec-dialog p { color: var(--muted); line-height: 1.65; font-size: .95rem; }
+.dnssec-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.dnssec-dialog-actions .button { border-radius: 999px; padding-inline: 18px; min-height: 44px; }
+@keyframes dnssec-scrim-in { from { opacity: 0; } }
+@keyframes dnssec-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (max-width: 520px) {
+  .dnssec-dialog { padding: 22px 20px 16px; border-radius: 24px; }
+  .dnssec-dialog-actions { flex-direction: column-reverse; }
+  .dnssec-dialog-actions .button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dnssec-dialog-scrim, .dnssec-dialog { animation: none; }
+}
