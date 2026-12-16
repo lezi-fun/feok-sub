@@ -27,7 +27,14 @@ const mono = localFont({
 export const metadata: Metadata = {
   title: { default: '乐子Domain', template: '%s · 乐子Domain' },
   description: '查找你的二级域名，自助管理 DNS。',
-  icons: { icon: '/favicon.ico' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico?v=20261216', sizes: 'any' },
+      { url: '/favicon-32x32.png?v=20261216', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png?v=20261216', sizes: '16x16', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png?v=20261216',
+  },
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

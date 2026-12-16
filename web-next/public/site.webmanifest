@@ -1,7 +1,7 @@
 {
-  "name": "Feok",
-  "short_name": "Feok",
-  "description": "免费二级域名分发. Free subdomains for builders.",
+  "name": "乐子Domain",
+  "short_name": "乐子Domain",
+  "description": "二级域名分发，自助管理 DNS。",
   "icons": [
     {
       "src": "/icon-192.png",
