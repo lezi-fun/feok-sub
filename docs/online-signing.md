@@ -39,6 +39,7 @@ primary=no
 secondary=no
 enable-lua-records=yes
 expand-alias=yes
+resolver=8.8.8.8
 zone-cache-refresh-interval=30
 query-cache-ttl=20
 negquery-cache-ttl=20
@@ -47,6 +48,12 @@ cache-ttl=20
 
 注意：
 
+- `expand-alias=yes` 必须配 `resolver=`：ALIAS 记录（用户根域
+  指向 Pages 等）靠 resolver 展开成 A/AAAA，缺了 resolver 的节点
+  对 ALIAS 域名只回空答案（NODATA），表现为解析时有时无
+  （2026-12-16 bravo/charlie 漏配此项，用户 chat/bot.feok.uk
+  绑 CF Pages 一直拿不到证书；alpha 的 compose 里一直有
+  `PDNS_resolver`，重建 bravo/charlie 时文档漏了这一行）。
 - 三台 PowerDNS 版本保持一致（现行 5.1.x，PowerDNS 官方源
   auth-51），避免 schema 差异。
 - MariaDB 只绑 127.0.0.1 与 tailnet IP，账号按节点 tailnet IP
