@@ -112,9 +112,6 @@ type OAuthConfig struct {
 	GoogleClientSecret  string
 	NodelocClientID     string
 	NodelocClientSecret string
-	// NodelocAdminUsernames 是 NodeLoc 管理员白名单（逗号分隔的论坛用户名）。
-	// OAuth 回调时按此绑定 is_admin：名单内自动授权，名单外自动回收。
-	NodelocAdminUsernames string
 }
 
 type TelegramConfig struct {
@@ -184,8 +181,8 @@ func Load() (*Config, error) {
 		},
 
 		PowerDNS: PowerDNSConfig{
-			APIURL:      viper.GetString("POWERDNS_API_URL"),
-			APIKey:      viper.GetString("POWERDNS_API_KEY"),
+			APIURL: viper.GetString("POWERDNS_API_URL"),
+			APIKey: viper.GetString("POWERDNS_API_KEY"),
 			TSIGKeyName: viper.GetString("POWERDNS_TSIG_KEY_NAME"),
 		},
 
@@ -218,13 +215,12 @@ func Load() (*Config, error) {
 		},
 
 		OAuth: OAuthConfig{
-			GithubClientID:        viper.GetString("GITHUB_CLIENT_ID"),
-			GithubClientSecret:    viper.GetString("GITHUB_CLIENT_SECRET"),
-			GoogleClientID:        viper.GetString("GOOGLE_CLIENT_ID"),
-			GoogleClientSecret:    viper.GetString("GOOGLE_CLIENT_SECRET"),
-			NodelocClientID:       viper.GetString("NODELOC_CLIENT_ID"),
-			NodelocClientSecret:   viper.GetString("NODELOC_CLIENT_SECRET"),
-			NodelocAdminUsernames: viper.GetString("NODELOC_ADMIN_USERNAMES"),
+			GithubClientID:      viper.GetString("GITHUB_CLIENT_ID"),
+			GithubClientSecret:  viper.GetString("GITHUB_CLIENT_SECRET"),
+			GoogleClientID:      viper.GetString("GOOGLE_CLIENT_ID"),
+			GoogleClientSecret:  viper.GetString("GOOGLE_CLIENT_SECRET"),
+			NodelocClientID:     viper.GetString("NODELOC_CLIENT_ID"),
+			NodelocClientSecret: viper.GetString("NODELOC_CLIENT_SECRET"),
 		},
 
 		Telegram: TelegramConfig{
