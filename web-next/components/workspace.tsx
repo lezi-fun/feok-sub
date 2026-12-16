@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, LogOut, Plus } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { errorText, type Domain } from '@/lib/api'
+import { LifetimeLabel } from './lifetime-label'
+import { errorText, isLifetime, type Domain } from '@/lib/api'
 import { useJson } from '@/lib/client'
 import { Navigation } from './navigation'
 import { useUi } from './providers'
@@ -91,7 +92,8 @@ export function Dashboard() {
       <div className="section-heading"><h2>{t('最近的域名', 'Recent domains')}</h2><Link href="/domains">{t('查看全部', 'View all')} <ArrowUpRight size={14} aria-hidden /></Link></div>
       {domains.slice(0, 5).map(domain => <Link className="recent-domain" key={domain.id} href={'/domains?d=' + domain.id}>
         <span className="domain-symbol"><Globe2 size={18} aria-hidden /></span>
-        <strong className="mono break-word">{domain.full_domain}</strong><DomainState status={domain.status} />
+        <strong className="mono break-word">{domain.full_domain}</strong>
+        {isLifetime(domain) && <LifetimeLabel />}<DomainState status={domain.status} />
         <ChevronRight size={16} className="muted" aria-hidden />
       </Link>)}
     </section> : <EmptyDomains />)}

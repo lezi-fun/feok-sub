@@ -1,5 +1,8 @@
 'use client'
 
+import { isLifetime } from '@/lib/api'
+import { LifetimeLabel } from '@/components/lifetime-label'
+
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -16,7 +19,7 @@ export default observer(function WhoisDetail(props) {
   const loading = useBox(true)
   const notFound = useBox(false)
   const isExpiringSoon = derived(() => {
-    if (!whois.value?.expires_at) return false
+    if (!whois.value?.expires_at || isLifetime(whois.value)) return false
     const diff = new Date(whois.value.expires_at) - new Date()
     return diff > 0 && diff < 30 * 24 * 60 * 60 * 1000
   })
@@ -188,7 +191,7 @@ export default observer(function WhoisDetail(props) {
                         isExpiringSoon.value ? 'font-medium text-y-warn' : 'text-y-text',
                       )}
                     >
-                      {formatDate(whois.value.expires_at)}{' '}
+                      {isLifetime(whois.value) ? <LifetimeLabel /> : formatDate(whois.value.expires_at)}{' '}
                       {isExpiringSoon.value ? (
                         <span className="y-chip-warn">{t('whois.expiringSoon')}</span>
                       ) : null}

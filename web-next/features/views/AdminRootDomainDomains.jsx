@@ -1,5 +1,8 @@
 'use client'
 
+import { isLifetime } from '@/lib/api'
+import { LifetimeLabel } from '@/components/lifetime-label'
+
 import { Fragment, useRef } from 'react'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
@@ -291,7 +294,7 @@ export default observer(function AdminRootDomainDomains(props) {
                       <td data-label={t('admin.registeredAt')} className="whitespace-nowrap text-sm text-y-muted">
                         {formatDate(domain.registered_at)}
                       </td>
-                      <td data-label={t('admin.expiresAt')} className="whitespace-nowrap text-sm text-y-muted">{formatDate(domain.expires_at)}</td>
+                      <td data-label={t('admin.expiresAt')} className="whitespace-nowrap text-sm text-y-muted">{isLifetime(domain) ? <LifetimeLabel /> : formatDate(domain.expires_at)}</td>
                       <td data-label={t('admin.actions')}>
                         <div className="flex justify-end gap-1">
                           {domain.user ? (

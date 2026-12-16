@@ -1008,6 +1008,7 @@ export default {
     updateFailed: '更新失败'
   },
   adminDomains: {
+    checkLifetime: '已创建域名，但服务器没有确认永久期限。请检查后端版本和域名详情。',
     title: '域名管理',
     totalCount: '总计: {count} 个域名',
     totalDomains: '总域名数',

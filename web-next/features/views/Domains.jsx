@@ -1,5 +1,8 @@
 'use client'
 
+import { isLifetime } from '@/lib/api'
+import { LifetimeLabel } from '@/components/lifetime-label'
+
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { observer } from 'mobx-react-lite'
@@ -602,7 +605,7 @@ export default observer(function Domains(props) {
         // 如果后端已经处理为免费订单（requires_payment: false），直接跳转成功页
         // 后端在检测到 finalPrice < 0.01 时会自动完成续费
         if (!response.data.requires_payment || finalPrice < 0.01) {
-          window.location.href = `/payment/success?order_id=${orderId}`
+          router.push(`/payment/success?order_id=${orderId}`)
           return
         }
 
@@ -967,7 +970,7 @@ export default observer(function Domains(props) {
     return Math.min(100, Math.round((domains.value.length / domainQuota.value) * 100))
   })
   const isRestricted = (domain) => domain.status === 'suspended' || domain.status === 'abuse'
-  const isExpiringSoon = (domain) => domain.status === 'active' && getDaysUntilExpiry(domain.expires_at) <= 30
+  const isExpiringSoon = (domain) => !isLifetime(domain) && domain.status === 'active' && getDaysUntilExpiry(domain.expires_at) <= 30
   const hasDeletionNotice = (domain) =>
     !!domain.first_failed_at && getDaysUntilDeletion(domain.first_failed_at) !== null
   const needsAttention = (domain) =>
@@ -1340,43 +1343,26 @@ export default observer(function Domains(props) {
                 ) : null}
               </aside>
               {activeDomain.value ? (
-                <section key={activeDomain.value.id} className="domain-detail page-arrival flex min-w-0 flex-1 flex-col gap-5">
-                  <div className="flex flex-wrap items-end gap-4 sm:gap-6">
-                    <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="y-domain break-anywhere text-2xl leading-8 tracking-[-0.02em]">
-                          {activeDomain.value.full_domain}
-                        </span>
-                        <a
-                          href={'https://' + activeDomain.value.full_domain}
-                          target="_blank"
-                          rel="noopener"
-                          aria-label={t('app2.domains.openSite', {
-                            domain: activeDomain.value.full_domain,
-                          })}
-                          className="inline-flex shrink-0 text-y-faint transition-colors hover:text-y-text"
-                        >
-                          <SquareArrowOutUpRight size={18} strokeWidth={1.5} />
-                        </a>
-                      </div>
-                      <p className="text-[13px] text-y-faint">
-                        {t('app2.domains.claimed', {
-                          date: formatDate(activeDomain.value.registered_at),
-                        })}{' '}
-                        ·{' '}
-                        {activeDomain.value.use_default_nameservers
-                          ? t('app2.domains.dnsFeok', {
-                              site: siteName.value,
-                            })
-                          : t('app2.domains.dnsCustom')}{' '}
-                        ·{' '}
-                        {t('app2.domains.expires', {
-                          date: formatDate(activeDomain.value.expires_at),
+                <section key={activeDomain.value.id} className="domain-detail flex min-w-0 flex-1 flex-col gap-5">
+                  <div className="domain-heading">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="y-domain break-anywhere text-2xl leading-8 tracking-[-0.02em]">
+                        {activeDomain.value.full_domain}
+                      </span>
+                      <a
+                        href={'https://' + activeDomain.value.full_domain}
+                        target="_blank"
+                        rel="noopener"
+                        aria-label={t('app2.domains.openSite', {
+                          domain: activeDomain.value.full_domain,
                         })}
-                      </p>
+                        className="inline-flex shrink-0 text-y-faint transition-colors hover:text-y-text"
+                      >
+                        <SquareArrowOutUpRight size={18} strokeWidth={1.5} />
+                      </a>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
+                      {!isLifetime(activeDomain.value) && <button
                         type="button"
                         onClick={($event) => {
                           openRenew(activeDomain.value)
@@ -1384,7 +1370,7 @@ export default observer(function Domains(props) {
                         className="btn btn-outline btn-sm gap-1.5"
                       >
                         <RefreshCw size={14} strokeWidth={1.5} /> {t('app2.domains.renew')}
-                      </button>
+                      </button>}
                       <div className="dropdown dropdown-end">
                         <div
                           tabIndex="0"
@@ -1429,6 +1415,21 @@ export default observer(function Domains(props) {
                         </ul>
                       </div>
                     </div>
+                    <p className="text-[13px] text-y-faint">
+                      {t('app2.domains.claimed', {
+                        date: formatDate(activeDomain.value.registered_at),
+                      })}{' '}
+                      ·{' '}
+                      {activeDomain.value.use_default_nameservers
+                        ? t('app2.domains.dnsFeok', {
+                            site: siteName.value,
+                          })
+                        : t('app2.domains.dnsCustom')}{' '}
+                      ·{' '}
+                      {isLifetime(activeDomain.value) ? <LifetimeLabel /> : t('app2.domains.expires', {
+                        date: formatDate(activeDomain.value.expires_at),
+                      })}
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     {activeDomain.value.status === 'suspended' ? (
@@ -1631,9 +1632,9 @@ export default observer(function Domains(props) {
                       <DnssecCard key={"ds-" + activeDomain.value.id} domainId={activeDomain.value.id} />
                       <p className="text-[13px] text-y-faint">
                         {t('app2.domains.liveNote')} {t('app2.domains.guides')}{' '}
-                        <a href={DOCS_PATH} className="text-y-mint-text hover:underline">
+                        <Link href={DOCS_PATH} className="text-y-mint-text hover:underline">
                           {t('shell.docs')}
-                        </a>
+                        </Link>
                       </p>
                     </Fragment>
                   )}

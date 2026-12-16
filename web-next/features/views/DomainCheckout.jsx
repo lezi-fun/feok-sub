@@ -155,7 +155,7 @@ export default observer(function DomainCheckout(props) {
         // 直接标记订单为已支付
         await axios.post(`/api/payments/${order.id}/complete-free`)
         // 跳转到支付成功页面
-        window.location.href = `/payment/success?order_id=${order.id}`
+        router.push(`/payment/success?order_id=${order.id}`)
         return
       }
 

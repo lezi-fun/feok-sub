@@ -151,7 +151,8 @@ func (h *DomainHandler) SearchDomain(c *gin.Context) {
 		response["domain_info"] = gin.H{
 			"status":         existingDomain.Status,
 			"registered_at":  existingDomain.RegisteredAt,
-			"expires_at":     existingDomain.ExpiresAt,
+			"expires_at":     existingDomain.ToResponse().ExpiresAt,
+			"is_lifetime":    existingDomain.IsLifetime(),
 			"suspended_at":   existingDomain.SuspendedAt,
 			"suspend_reason": existingDomain.SuspendReason,
 		}
@@ -230,7 +231,8 @@ func (h *DomainHandler) WhoisDomain(c *gin.Context) {
 		"full_domain":           domain.FullDomain,
 		"status":                domain.Status,
 		"registered_at":         domain.RegisteredAt,
-		"expires_at":            domain.ExpiresAt,
+		"expires_at":            domain.ToResponse().ExpiresAt,
+		"is_lifetime":           domain.IsLifetime(),
 		"suspended_at":          domain.SuspendedAt,
 		"suspend_reason":        domain.SuspendReason,
 		"first_failed_at":       domain.FirstFailedAt,
@@ -655,6 +657,7 @@ func (h *DomainHandler) ListMyDomains(c *gin.Context) {
 			"status":                  resp.Status,
 			"registered_at":           resp.RegisteredAt,
 			"expires_at":              resp.ExpiresAt,
+			"is_lifetime":             resp.IsLifetime,
 			"auto_renew":              resp.AutoRenew,
 			"nameservers":             resp.Nameservers,
 			"use_default_nameservers": resp.UseDefaultNameservers,
@@ -1155,6 +1158,11 @@ func (h *DomainHandler) RenewDomain(c *gin.Context) {
 
 	if domain.Status == "abuse" {
 		c.JSON(http.StatusForbidden, gin.H{"error": "This domain has been flagged for abuse. All operations are disabled."})
+		return
+	}
+
+	if domain.IsLifetime() {
+		c.JSON(http.StatusConflict, gin.H{"code": "domain_is_lifetime", "error": "Lifetime domains do not require renewal"})
 		return
 	}
 
@@ -1686,7 +1694,8 @@ func (h *DomainHandler) ListAllRootDomains(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"root_domains": rootDomains})
+	// Older API versions silently default an unknown lifetime grant to one year.
+	c.JSON(http.StatusOK, gin.H{"root_domains": rootDomains, "supports_lifetime_grants": true})
 }
 
 // CreateRootDomain 管理员：创建根域名
@@ -2616,6 +2625,10 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 	var domain models.Domain
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		now := timeutil.Now()
+		expiresAt := now.AddDate(years, 0, 0)
+		if req.IsLifetime {
+			expiresAt = models.LifetimeExpiry()
+		}
 		if hasSoftDeleted {
 			// 恢复软删除记录并更新字段
 			updates := map[string]interface{}{
@@ -2624,7 +2637,7 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 				"subdomain":               req.Subdomain,
 				"status":                  "active",
 				"registered_at":           now,
-				"expires_at":              now.AddDate(years, 0, 0),
+				"expires_at":              expiresAt,
 				"auto_renew":              false,
 				"nameservers":             rootDomain.Nameservers,
 				"use_default_nameservers": rootDomain.UseDefaultNameservers,
@@ -2634,6 +2647,8 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 				"suspended_at":            nil,
 				"suspend_reason":          nil,
 				"deleted_at":              nil,
+				"reminder_sent_30d":       false,
+				"reminder_sent_7d":        false,
 			}
 			if err := tx.Unscoped().Model(&deletedDomain).Updates(updates).Error; err != nil {
 				return err
@@ -2647,7 +2662,7 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 				FullDomain:            fullDomain,
 				Status:                "active",
 				RegisteredAt:          now,
-				ExpiresAt:             now.AddDate(years, 0, 0),
+				ExpiresAt:             expiresAt,
 				AutoRenew:             false,
 				Nameservers:           rootDomain.Nameservers,
 				UseDefaultNameservers: rootDomain.UseDefaultNameservers,
@@ -2721,7 +2736,7 @@ func (h *DomainHandler) CleanupExpiredDomains(daysAfterExpiry int) {
 			domain.FullDomain, domain.ExpiresAt.Format("2006-01-02"))
 
 		_, err := h.deleteDomainExclusive(domain.ID, func(locked *models.Domain) error {
-			if !locked.ExpiresAt.Before(cutoffTime) || locked.Status == "suspended" {
+			if locked.IsLifetime() || !locked.ExpiresAt.Before(cutoffTime) || locked.Status == "suspended" {
 				return fmt.Errorf("domain no longer eligible for expiry cleanup")
 			}
 			return nil

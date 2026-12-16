@@ -45,7 +45,7 @@ function OAuthProgress({ opening = false, failed = false }: { opening?: boolean;
         : slow ? t('等待时间较长，你可以继续等待或返回登录。', 'This is taking longer than usual. You can wait or try again.')
         : opening ? t('请在 NodeLoc 页面确认授权。', 'Confirm access on the NodeLoc page.')
         : t('验证完成后会自动跳转。', 'You’ll be redirected automatically.')}</p>
-      {(failed || slow) && <a href="/login">{t('返回登录', 'Back to sign-in')}</a>}
+      {(failed || slow) && <Link href="/login">{t('返回登录', 'Back to sign-in')}</Link>}
     </div>
   </section>
 }

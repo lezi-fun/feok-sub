@@ -7,6 +7,8 @@ import '../features/system.css'
 import '../features/details.css'
 import './globals.css'
 import './navigation.css'
+import './motion.css'
+import './domain-dialog.css'
 
 const geist = localFont({
   src: [

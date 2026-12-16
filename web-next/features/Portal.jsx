@@ -1,8 +1,9 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { observer } from 'mobx-react-lite'
+import { CircleCheck, CircleAlert, Info, X } from 'lucide-react'
 import { Navigation } from '@/components/navigation'
 import { Workspace } from '@/components/workspace'
 import { useUi } from '@/components/providers'
@@ -28,11 +29,16 @@ const Documentation = observer(function Documentation({ children }) {
   </div>
 })
 
+// The server placeholder is only needed for hydration, not for later route changes.
+const subscribe = () => () => {}
+const mounted = () => true
+const server = () => false
+
 function Frame({ kind, children }) {
   const { t, session, theme } = useUi()
   const path = usePathname()
   const router = useRouter()
-  const [ready, setReady] = useState(false)
+  const ready = useSyncExternalStore(subscribe, mounted, server)
   const [message, setMessage] = useState(null)
   const timeout = useRef()
   const [toast] = useState(() => {
@@ -44,13 +50,10 @@ function Frame({ kind, children }) {
     return { success: notify('success'), warning: notify('warning'), error: notify('error'), info: notify('info') }
   })
 
-  useEffect(() => {
-    setReady(true)
-    return () => clearTimeout(timeout.current)
-  }, [])
+  useEffect(() => () => clearTimeout(timeout.current), [])
 
   useEffect(() => {
-    if (kind === 'admin' && session?.signedIn === false) router.replace('/login?next=' + encodeURIComponent(path))
+    if (kind === 'admin' && session?.signedIn === false) router.replace('/login?next=' + encodeURIComponent(path + window.location.search))
   }, [kind, session?.signedIn, path, router])
 
   if (!ready || (kind === 'admin' && !session?.signedIn)) return <YLoader label={t('正在加载', 'Loading')} />
@@ -58,6 +61,7 @@ function Frame({ kind, children }) {
     {t('此页面需要管理员权限。', 'Administrator access required.')}
   </div>
 
+  const ToastIcon = message?.tone === 'success' ? CircleCheck : message?.tone === 'info' ? Info : CircleAlert
   return <ToastContext.Provider value={toast}>
     <div className="portal" data-theme={theme === 'light' ? 'feok-light' : 'feok'}
       data-path={path}>
@@ -66,7 +70,13 @@ function Frame({ kind, children }) {
           <nav className="admin-rail" aria-label={t('管理后台', 'Administration')}><Navigation mode="admin" /></nav>
           <div className="admin-content">{children}</div>
         </div> : kind === 'docs' ? <Documentation>{children}</Documentation> : children}
-      {message && <div className="view-toast" data-tone={message.tone} role="status">{message.text}</div>}
+      {message && <div className="view-toast" key={message.text} data-tone={message.tone}
+        role={message.tone === 'error' ? 'alert' : 'status'}>
+        <ToastIcon size={18} aria-hidden /><span>{message.text}</span>
+        <button className="icon-button" type="button" aria-label={t('关闭', 'Close')} onClick={() => setMessage(null)}>
+          <X size={15} aria-hidden />
+        </button>
+      </div>}
     </div>
   </ToastContext.Provider>
 }

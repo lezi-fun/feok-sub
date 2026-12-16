@@ -1,9 +1,13 @@
 'use client'
 
+import { isLifetime } from '@/lib/api'
+import { LifetimeLabel } from '@/components/lifetime-label'
+
+import { AdminDomainDialog } from '@/components/admin-domain-dialog'
 import { Fragment, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
-import { useBox, derived, useMount, toNumber, useI18n, useToast, useSiteConfigStore } from '@/features/hooks'
+import { useBox, derived, useMount, useI18n, useToast, useSiteConfigStore } from '@/features/hooks'
 import axios from '../utils/axios'
 import {
   Plus,
@@ -17,7 +21,6 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
-  UserRound,
 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
 import StatusDot from '../components/ui/StatusDot'
@@ -45,20 +48,8 @@ export default observer(function AdminDomains(props) {
   const suspendReason = useBox('')
   const deleting = useBox(false)
   const suspending = useBox(false)
-  const creating = useBox(false)
   const syncing = useBox(false) // FOSSBilling同步状态
   // FOSSBilling同步状态
-  const rootDomains = useBox([])
-  const userSearchQuery = useBox('')
-  const userSuggestions = useBox([])
-  const userSearchLoading = useBox(false)
-  const createForm = useBox({
-    selected_user: null,
-    subdomain: '',
-    root_domain_id: '',
-    years: 1,
-  })
-  const userSearchTimeout = useRef(null)
   const stats = useBox({
     total: 0,
     active: 0,
@@ -418,78 +409,19 @@ export default observer(function AdminDomains(props) {
       return nameservers
     }
   }
-  const fetchRootDomains = async () => {
-    try {
-      const response = await axios.get('/api/admin/root-domains')
-      rootDomains.value = (response.data.root_domains || []).filter((rd) => rd.is_active)
-    } catch (error) {
-      console.error('Failed to fetch root domains:', error)
-    }
-  }
-  const openCreateModal = () => {
-    createForm.value = {
-      selected_user: null,
-      subdomain: '',
-      root_domain_id: '',
-      years: 1,
-    }
-    userSearchQuery.value = ''
-    userSuggestions.value = []
-    if (rootDomains.value.length === 0) fetchRootDomains()
-    showCreateModal.value = true
-  }
-  const closeCreateModal = () => {
+  const created = (domain, lifetime) => {
     showCreateModal.value = false
-    userSuggestions.value = []
-  }
-  const debouncedUserSearch = () => {
-    if (userSearchTimeout.current) clearTimeout(userSearchTimeout.current)
-    userSuggestions.value = []
-    if (!userSearchQuery.value.trim()) return
-    userSearchTimeout.current = setTimeout(async () => {
-      userSearchLoading.value = true
-      try {
-        const res = await axios.get('/api/admin/users', {
-          params: {
-            search: userSearchQuery.value.trim(),
-            page: 1,
-            page_size: 8,
-          },
-        })
-        userSuggestions.value = res.data.users || []
-      } catch {
-        userSuggestions.value = []
-      } finally {
-        userSearchLoading.value = false
-      }
-    }, 300)
-  }
-  const selectUser = (user) => {
-    createForm.value.selected_user = user
-    userSearchQuery.value = ''
-    userSuggestions.value = []
-  }
-  const clearSelectedUser = () => {
-    createForm.value.selected_user = null
-  }
-  const handleCreateDomain = async () => {
-    creating.value = true
-    try {
-      await axios.post('/api/admin/domains', {
-        user_id: createForm.value.selected_user.id,
-        subdomain: createForm.value.subdomain.trim(),
-        root_domain_id: createForm.value.root_domain_id,
-        years: createForm.value.years || 1,
-      })
-      toast.success(t('adminDomains.createSuccess'))
-      closeCreateModal()
-      await fetchStats()
-      await fetchDomains(searchQuery.value)
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('adminDomains.createFailed'))
-    } finally {
-      creating.value = false
+    if (lifetime && !isLifetime(domain)) {
+      toast.warning(t('adminDomains.checkLifetime'), 8500)
+    } else {
+      toast.success(t('adminDomains.createSuccess') + ' · ' + domain.full_domain)
     }
+    clearTimeout(searchTimeout.current)
+    pagination.value.page = 1
+    statusFilter.value = ''
+    searchQuery.value = ''
+    void fetchStats()
+    void fetchDomains()
   }
   useMount(() => {
     fetchStats()
@@ -521,7 +453,7 @@ export default observer(function AdminDomains(props) {
               ) : null}
               <button
                 type="button"
-                onClick={openCreateModal}
+                onClick={() => { showCreateModal.value = true }}
                 className="btn btn-primary gap-2"
               >
                 <Plus size={16} strokeWidth={1.5} /> {t('adminDomains.addDomain')}
@@ -686,10 +618,10 @@ export default observer(function AdminDomains(props) {
                       </td>
                       <td data-label={t('adminDomains.expiresAt')} className="whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">
-                          <span className={clsx('text-sm text-y-muted', getExpiryClass(domain.expires_at))}>
+                          {isLifetime(domain) ? <LifetimeLabel /> : <span className={clsx('text-sm text-y-muted', getExpiryClass(domain.expires_at))}>
                             {formatDate(domain.expires_at)}
-                          </span>
-                          {getExpiryStatus(domain.expires_at) ? (
+                          </span>}
+                          {!isLifetime(domain) && getExpiryStatus(domain.expires_at) ? (
                             <span className={clsx(getExpiryBadgeClass(domain.expires_at))}>
                               {getExpiryStatus(domain.expires_at)}
                             </span>
@@ -879,7 +811,7 @@ export default observer(function AdminDomains(props) {
                 </div>
                 <div>
                   <dt className="y-label">{t('adminDomains.expiresAt')}</dt>
-                  <dd className="mt-1 text-sm text-y-text">{formatDate(selectedDomain.value.expires_at)}</dd>
+                  <dd className="mt-1 text-sm text-y-text">{isLifetime(selectedDomain.value) ? <LifetimeLabel /> : formatDate(selectedDomain.value.expires_at)}</dd>
                 </div>
                 <div>
                   <dt className="y-label">{t('adminDomains.autoRenew')}</dt>
@@ -974,173 +906,9 @@ export default observer(function AdminDomains(props) {
             <button>{t('common.close')}</button>
           </form>
         </dialog>
-        <dialog
-          className={clsx('modal', {
-            'modal-open': showCreateModal.value,
-          })}
-        >
-          <div className="modal-box">
-            <h3 className="text-lg font-semibold text-y-text">{t('adminDomains.addDomainTitle')}</h3>
-            <div className="mt-5 space-y-4">
-              <div className="y-field">
-                <label htmlFor="admin-domain-user" className="y-field-label">
-                  {t('adminDomains.userSearch')}
-                </label>
-                <div className="relative">
-                  <input
-                    id="admin-domain-user"
-                    type="text"
-                    placeholder={t('adminDomains.userSearchPlaceholder')}
-                    autoComplete="off"
-                    value={userSearchQuery.value ?? ''}
-                    onChange={($event) => {
-                      userSearchQuery.value = $event.currentTarget.value
-                      debouncedUserSearch($event)
-                    }}
-                    className="input input-bordered w-full pr-10"
-                  />
-                  {userSearchLoading.value ? (
-                    <span className="absolute right-3 top-1/2 flex -translate-y-1/2">
-                      <span className="loading loading-spinner loading-sm" />
-                    </span>
-                  ) : null}
-                  {userSuggestions.value.length > 0 ? (
-                    <div
-                      className={
-                        'absolute z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-y-line bg-y-surface py-1'
-                      }
-                    >
-                      {(userSuggestions.value ?? []).map((u) => (
-                        <div
-                          key={u.id}
-                          onMouseDown={($event) => {
-                            $event.preventDefault()
-                            selectUser(u)
-                          }}
-                          className="cursor-pointer px-4 py-2 transition-colors hover:bg-y-surface-2"
-                        >
-                          <span className="block text-sm font-medium text-y-text">{u.username}</span>
-                          <span className="block text-xs text-y-faint">
-                            {u.email} · ID {u.id}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-                {createForm.value.selected_user ? (
-                  <div className="y-inset flex items-center gap-2 px-3 py-2">
-                    <UserRound size={16} strokeWidth={1.5} className="shrink-0 text-y-mint-text" />
-                    <div className="min-w-0 flex-1 text-sm">
-                      <span className="font-medium text-y-text">{createForm.value.selected_user.username}</span>
-                      <span className="ml-2 break-all text-y-muted">{createForm.value.selected_user.email}</span>
-                      <span className="ml-2 font-mono text-xs text-y-faint">
-                        ID {createForm.value.selected_user.id}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={t('common.clear')}
-                      onClick={clearSelectedUser}
-                      className="btn btn-ghost btn-xs btn-square"
-                    >
-                      <X size={14} strokeWidth={1.5} />
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="y-field">
-                <label htmlFor="admin-domain-subdomain" className="y-field-label">
-                  {t('adminDomains.subdomainLabel')}
-                </label>
-                <input
-                  id="admin-domain-subdomain"
-                  type="text"
-                  placeholder={t('adminDomains.subdomainPlaceholder')}
-                  value={createForm.value.subdomain ?? ''}
-                  onChange={($event) => {
-                    createForm.value.subdomain = $event.currentTarget.value
-                  }}
-                  className="input input-bordered w-full font-mono"
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem]">
-                <div className="y-field">
-                  <label htmlFor="admin-domain-root" className="y-field-label">
-                    {t('adminDomains.rootDomainLabel')}
-                  </label>
-                  <select
-                    id="admin-domain-root"
-                    value={createForm.value.root_domain_id ?? ''}
-                    onChange={($event) => {
-                      createForm.value.root_domain_id = $event.currentTarget.value
-                    }}
-                    className="select select-bordered w-full font-mono"
-                  >
-                    <option value={''} disabled={true}>
-                      {t('adminDomains.rootDomainSelect')}
-                    </option>
-                    {(rootDomains.value ?? []).map((rd) => (
-                      <option key={rd.id} value={rd.id}>
-                        {' '}
-                        .{rd.domain}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="y-field">
-                  <label htmlFor="admin-domain-years" className="y-field-label">
-                    {t('adminDomains.yearsLabel')}
-                  </label>
-                  <input
-                    id="admin-domain-years"
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={createForm.value.years ?? ''}
-                    onChange={($event) => {
-                      createForm.value.years = toNumber($event.currentTarget.value)
-                    }}
-                    className="input input-bordered w-full font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="modal-action">
-              <button
-                type="button"
-                onClick={closeCreateModal}
-                className="btn btn-ghost"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={
-                  creating.value ||
-                  !createForm.value.selected_user ||
-                  !createForm.value.subdomain ||
-                  !createForm.value.root_domain_id
-                }
-                onClick={handleCreateDomain}
-                className="btn btn-primary"
-              >
-                {creating.value ? (
-                  <span className="loading loading-spinner loading-sm" />
-                ) : (
-                  <span>{t('adminDomains.addDomain')}</span>
-                )}
-              </button>
-            </div>
-          </div>
-          <form
-            method="dialog"
-            onClick={closeCreateModal}
-            className="modal-backdrop"
-          >
-            <button>{t('common.close')}</button>
-          </form>
-        </dialog>
+        {showCreateModal.value && <AdminDomainDialog
+          onCreated={created} onCancel={() => { showCreateModal.value = false }}
+        />}
         <dialog
           className={clsx('modal', {
             'modal-open': showSuspendModal.value,

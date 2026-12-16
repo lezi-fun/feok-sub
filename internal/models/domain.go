@@ -85,6 +85,7 @@ type AdminCreateDomainRequest struct {
 	Subdomain    string `json:"subdomain" binding:"required,min=1,max=63"`
 	RootDomainID uint   `json:"root_domain_id" binding:"required"`
 	Years        int    `json:"years" binding:"omitempty,min=1,max=10"`
+	IsLifetime   bool   `json:"is_lifetime"`
 }
 
 // DomainResponse 域名响应
@@ -97,6 +98,7 @@ type DomainResponse struct {
 	Status                string        `json:"status"`
 	RegisteredAt          time.Time     `json:"registered_at"`
 	ExpiresAt             time.Time     `json:"expires_at"`
+	IsLifetime            bool          `json:"is_lifetime"`
 	AutoRenew             bool          `json:"auto_renew"`
 	Nameservers           string        `json:"nameservers"`
 	UseDefaultNameservers bool          `json:"use_default_nameservers"`
@@ -106,6 +108,16 @@ type DomainResponse struct {
 	SuspendReason         *string       `json:"suspend_reason,omitempty"`
 	RootDomain            *RootDomain   `json:"root_domain,omitempty"`
 	User                  *UserResponse `json:"user,omitempty"`
+}
+
+// LifetimeExpiry keeps the existing non-null timestamp contract. Midnight leaves
+// room for timezone conversion without overflowing the four-digit JSON year.
+func LifetimeExpiry() time.Time {
+	return time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
+}
+
+func (d *Domain) IsLifetime() bool {
+	return d.ExpiresAt.UTC().Year() >= 9999
 }
 
 var maxJSONTime = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
@@ -131,6 +143,7 @@ func (d *Domain) ToResponse() *DomainResponse {
 		Status:                d.Status,
 		RegisteredAt:          clampJSONTime(d.RegisteredAt),
 		ExpiresAt:             clampJSONTime(d.ExpiresAt),
+		IsLifetime:            d.IsLifetime(),
 		AutoRenew:             d.AutoRenew,
 		Nameservers:           d.Nameservers,
 		UseDefaultNameservers: d.UseDefaultNameservers,

@@ -124,11 +124,6 @@ html:has(.mobile-sheet[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page-arrival { animation: page-arrival 300ms cubic-bezier(.2,.68,.28,1); }
-  @keyframes page-arrival {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: none; }
-  }
   .mobile-sheet {
     transform: translateX(-100%);
     transition: transform 230ms ease, display 230ms allow-discrete, overlay 230ms allow-discrete;

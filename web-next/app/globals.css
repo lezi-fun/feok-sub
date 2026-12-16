@@ -323,7 +323,6 @@ button:disabled, select:disabled, input:disabled { cursor: default; opacity: .65
   .admin-grid .y-link-tile { transition: background .2s, border-color .2s, transform .2s; }
   .admin-grid .y-link-tile:hover { transform: translateY(-2px); }
   .portal .modal-box { transition: opacity .18s, transform .22s; }
-  .portal .y-panel, .portal .admin-metrics, .stat-grid, .recent-domains { animation: page-arrival .28s ease-out; }
 }
 @media (max-width: 1179px) {
   .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

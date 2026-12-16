@@ -1008,6 +1008,7 @@ export default {
     updateFailed: 'Update failed'
   },
   adminDomains: {
+    checkLifetime: 'Created, but the server did not confirm lifetime registration. Check the API version and domain details.',
     title: 'Domain Management',
     totalCount: 'Total: {count} domains',
     totalDomains: 'Total Domains',

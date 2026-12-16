@@ -24,9 +24,15 @@ export interface Domain {
   full_domain: string
   status: string
   expires_at: string
+  is_lifetime?: boolean
   nameservers: string
   use_default_nameservers: boolean
   dns_synced: boolean
+}
+
+// The timestamp fallback also supports responses from older API instances.
+export function isLifetime(domain: Pick<Domain, 'expires_at' | 'is_lifetime'>) {
+  return domain.is_lifetime ?? domain.expires_at?.startsWith('9999-')
 }
 
 export const sessionExpired = 'feok-session-expired'
