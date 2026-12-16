@@ -240,6 +240,25 @@ func (h *OAuthHandler) syncNodelocLevel(user *models.User, userLevel string, quo
 	}
 }
 
+// isNodelocAdmin 判断 NodeLoc 用户名是否在管理员白名单
+// （NODELOC_ADMIN_USERNAMES，逗号分隔，大小写不敏感）。
+func (h *OAuthHandler) isNodelocAdmin(username string) bool {
+	for _, name := range strings.Split(h.cfg.OAuth.NodelocAdminUsernames, ",") {
+		if strings.EqualFold(strings.TrimSpace(name), strings.TrimSpace(username)) && strings.TrimSpace(name) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// bindNodelocAdmin OAuth 回调时按白名单绑定管理员：名单内授权，名单外回收。
+// 同步写 updates 和 user 结构体，保证随后签发的 JWT 带正确的 is_admin。
+func (h *OAuthHandler) bindNodelocAdmin(user *models.User, username string, updates map[string]interface{}) {
+	admin := h.isNodelocAdmin(username)
+	updates["is_admin"] = admin
+	user.IsAdmin = admin
+}
+
 // findOrCreateOAuthUser 查找或创建 OAuth 用户
 func (h *OAuthHandler) findOrCreateOAuthUser(provider, oauthID, email, username, avatar, clientIP, userLevel string, quota int) (*models.User, error) {
 	var user models.User
@@ -255,6 +274,7 @@ func (h *OAuthHandler) findOrCreateOAuthUser(provider, oauthID, email, username,
 		// NodeLoc 用户再次登录时更新等级和配额
 		if provider == "nodeloc" {
 			h.syncNodelocLevel(&user, userLevel, quota, updates)
+			h.bindNodelocAdmin(&user, username, updates)
 		}
 		h.db.Model(&user).Updates(updates)
 		return &user, nil
@@ -272,6 +292,7 @@ func (h *OAuthHandler) findOrCreateOAuthUser(provider, oauthID, email, username,
 		}
 		if provider == "nodeloc" {
 			h.syncNodelocLevel(&user, userLevel, quota, updates)
+			h.bindNodelocAdmin(&user, username, updates)
 		}
 		h.db.Model(&user).Updates(updates)
 		if avatar != "" && user.Avatar == nil {
@@ -305,6 +326,7 @@ func (h *OAuthHandler) findOrCreateOAuthUser(provider, oauthID, email, username,
 		OAuthID:       &oauthID,
 		UserLevel:     userLevel,
 		DomainQuota:   quota,
+		IsAdmin:       provider == "nodeloc" && h.isNodelocAdmin(username),
 		Status:        "active",
 		InviteCode:    inviteCode,
 		LastLoginAt:   &now,
