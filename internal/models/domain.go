@@ -51,6 +51,7 @@ type Domain struct {
 	DNSSynced             bool           `gorm:"default:false" json:"dns_synced"`
 	DNSSyncError          *string        `gorm:"type:text" json:"dns_sync_error,omitempty"`
 	FirstFailedAt         *time.Time     `gorm:"index" json:"first_failed_at,omitempty"`    // Tracks when domain first failed health check
+	FirstSSLFailedAt      *time.Time     `gorm:"index" json:"first_ssl_failed_at,omitempty"` // SSL 无效首次检出（30天suspend/90天删除，独立于宕机计时）
 	SuspendedAt           *time.Time     `json:"suspended_at,omitempty"`                    // When domain was suspended
 	SuspendReason         *string        `gorm:"type:text" json:"suspend_reason,omitempty"` // Reason for suspension
 	CreatedAt             time.Time      `json:"created_at"`
@@ -104,6 +105,7 @@ type DomainResponse struct {
 	UseDefaultNameservers bool          `json:"use_default_nameservers"`
 	DNSSynced             bool          `json:"dns_synced"`
 	FirstFailedAt         *time.Time    `json:"first_failed_at,omitempty"`
+	FirstSSLFailedAt      *time.Time    `json:"first_ssl_failed_at,omitempty"`
 	SuspendedAt           *time.Time    `json:"suspended_at,omitempty"`
 	SuspendReason         *string       `json:"suspend_reason,omitempty"`
 	RootDomain            *RootDomain   `json:"root_domain,omitempty"`
@@ -149,6 +151,7 @@ func (d *Domain) ToResponse() *DomainResponse {
 		UseDefaultNameservers: d.UseDefaultNameservers,
 		DNSSynced:             d.DNSSynced,
 		FirstFailedAt:         d.FirstFailedAt,
+		FirstSSLFailedAt:      d.FirstSSLFailedAt,
 		SuspendedAt:           d.SuspendedAt,
 		SuspendReason:         d.SuspendReason,
 		RootDomain:            d.RootDomain,

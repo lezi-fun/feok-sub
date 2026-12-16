@@ -272,6 +272,8 @@ export default {
     abuseNotice: '此域名因包含恶意内容被标记为滥用，所有操作已禁用，所有 DNS 记录已删除，30 天后自动删除该域名。',
     pendingDeletionNotice: '由于长期健康检查失败，此域名将在 {days} 天内被自动删除。请尽快解决问题以防止删除。',
     pendingDeletionSoonNotice: '由于长期健康检查失败，此域名即将被自动删除，请立即处理。',
+    sslInvalidNotice: 'SSL 证书无效：{days} 天后将暂停解析，满 90 天未修复将删除域名。请尽快修复证书。',
+    sslInvalidSuspendedNotice: 'SSL 证书无效已暂停解析，{days} 天后将删除域名。修复证书后下次扫描自动恢复。',
     pendingDeletionDays: '距离删除还有 {days} 天',
     scanStatus: '扫描状态',
     scanDetails: '扫描详情',

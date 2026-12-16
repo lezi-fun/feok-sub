@@ -498,6 +498,11 @@ export default observer(function Domains(props) {
     const daysSinceFailure = Math.floor((now - failedDate) / (1000 * 60 * 60 * 24))
     return 30 - daysSinceFailure
   }
+  // SSL 无效独立倒计时：30 天暂停解析 / 90 天删除
+  const getSSLDaysSince = (firstSSLFailedAt) => {
+    if (!firstSSLFailedAt) return null
+    return Math.floor((new Date() - new Date(firstSSLFailedAt)) / (1000 * 60 * 60 * 24))
+  }
   const isUsingDefaultNS = (domain) => {
     return domain.use_default_nameservers
   }
@@ -973,8 +978,9 @@ export default observer(function Domains(props) {
   const isExpiringSoon = (domain) => !isLifetime(domain) && domain.status === 'active' && getDaysUntilExpiry(domain.expires_at) <= 30
   const hasDeletionNotice = (domain) =>
     !!domain.first_failed_at && getDaysUntilDeletion(domain.first_failed_at) !== null
+  const hasSSLNotice = (domain) => !!domain.first_ssl_failed_at
   const needsAttention = (domain) =>
-    domain.status !== 'active' || hasDeletionNotice(domain) || isExpiringSoon(domain)
+    domain.status !== 'active' || hasDeletionNotice(domain) || hasSSLNotice(domain) || isExpiringSoon(domain)
   const expiringCount = derived(() => domains.value.filter(isExpiringSoon).length)
   const attentionCount = derived(() => domains.value.filter(needsAttention).length)
   const searchQuery = useBox('')
@@ -1008,6 +1014,22 @@ export default observer(function Domains(props) {
         tone: 'danger',
         text: t('domains.abuseNotice'),
       })
+    }
+    if (hasSSLNotice(domain) && !hasDeletionNotice(domain)) {
+      const sslDays = getSSLDaysSince(domain.first_ssl_failed_at)
+      if (domain.status === 'suspended') {
+        notices.push({
+          key: 'ssl',
+          tone: 'danger',
+          text: t('domains.sslInvalidSuspendedNotice', { days: Math.max(0, 90 - sslDays) }),
+        })
+      } else {
+        notices.push({
+          key: 'ssl',
+          tone: 30 - sslDays <= 3 ? 'danger' : 'warn',
+          text: t('domains.sslInvalidNotice', { days: Math.max(0, 30 - sslDays) }),
+        })
+      }
     }
     if (hasDeletionNotice(domain)) {
       const days = getDaysUntilDeletion(domain.first_failed_at)

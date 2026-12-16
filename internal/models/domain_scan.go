@@ -66,6 +66,7 @@ type DomainHealthResponse struct {
 	SuccessfulScans    int        `json:"successful_scans"`
 	Uptime             float64    `json:"uptime_percentage"`
 	FirstFailedAt      *time.Time `json:"first_failed_at,omitempty"`
+	FirstSSLFailedAt   *time.Time `json:"first_ssl_failed_at,omitempty"`
 	IsSuspended        bool       `json:"is_suspended"`
 }
 
@@ -119,6 +120,7 @@ func (s *DomainScanSummary) ToResponse() *DomainHealthResponse {
 	if s.Domain != nil {
 		resp.DomainName = s.Domain.FullDomain
 		resp.FirstFailedAt = s.Domain.FirstFailedAt
+		resp.FirstSSLFailedAt = s.Domain.FirstSSLFailedAt
 		resp.IsSuspended = (s.Domain.Status == "suspended")
 	}
 

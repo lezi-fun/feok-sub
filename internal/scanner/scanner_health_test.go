@@ -86,3 +86,50 @@ func TestDialAnyGuardedBlocksPrivate(t *testing.T) {
 		t.Fatalf("no MX target must be unhealthy")
 	}
 }
+
+func TestSSLCountdownAction(t *testing.T) {
+	cases := []struct {
+		days      int
+		suspended bool
+		want      string
+	}{
+		{0, false, "monitor"},
+		{29, false, "monitor"},
+		{30, false, "suspend"},
+		{30, true, "monitor"},
+		{60, true, "monitor"},
+		{85, true, "warn"},
+		{88, true, "warn"},
+		{89, true, "monitor"},
+		{90, true, "delete"},
+		{120, false, "delete"},
+	}
+	for _, c := range cases {
+		if got := sslCountdownAction(c.days, c.suspended); got != c.want {
+			t.Fatalf("sslCountdownAction(%d,%v)=%q want %q", c.days, c.suspended, got, c.want)
+		}
+	}
+}
+
+func TestIsSSLSuspendReason(t *testing.T) {
+	ssl := "SSL certificate invalid for 30 days"
+	down := "Domain down for 7 days"
+	if !isSSLSuspendReason(&ssl) {
+		t.Fatalf("ssl reason not recognized")
+	}
+	if isSSLSuspendReason(&down) || isSSLSuspendReason(nil) {
+		t.Fatalf("non-ssl reason must not match")
+	}
+}
+
+func TestComputeOverallHealthSSLInvalidDegraded(t *testing.T) {
+	if got := computeOverallHealth("resolved", "online", "invalid", "safe", "clean"); got != "degraded" {
+		t.Fatalf("ssl invalid online must be degraded, got %q", got)
+	}
+	if got := computeOverallHealth("resolved", "online", "valid", "safe", "clean"); got != "healthy" {
+		t.Fatalf("ssl valid online must be healthy, got %q", got)
+	}
+	if got := computeOverallHealth("resolved", "skipped", "none", "safe", "clean"); got != "healthy" {
+		t.Fatalf("mail-only must stay healthy, got %q", got)
+	}
+}

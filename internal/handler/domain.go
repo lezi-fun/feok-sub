@@ -199,6 +199,25 @@ func (h *DomainHandler) WhoisDomain(c *gin.Context) {
 		}
 	}
 
+	// SSL 无效独立倒计时：30 天 suspend / 90 天删除
+	var sslDaysUntilSuspension *int
+	var sslDaysUntilDeletion *int
+	if domain.FirstSSLFailedAt != nil {
+		daysSinceSSLFailure := int(now.Sub(*domain.FirstSSLFailedAt).Hours() / 24)
+		if domain.Status != "suspended" {
+			d := 30 - daysSinceSSLFailure
+			if d < 0 {
+				d = 0
+			}
+			sslDaysUntilSuspension = &d
+		}
+		d := 90 - daysSinceSSLFailure
+		if d < 0 {
+			d = 0
+		}
+		sslDaysUntilDeletion = &d
+	}
+
 	// 查询扫描摘要
 	var scanInfo gin.H
 	var summary models.DomainScanSummary
@@ -235,9 +254,12 @@ func (h *DomainHandler) WhoisDomain(c *gin.Context) {
 		"is_lifetime":           domain.IsLifetime(),
 		"suspended_at":          domain.SuspendedAt,
 		"suspend_reason":        domain.SuspendReason,
-		"first_failed_at":       domain.FirstFailedAt,
-		"days_until_suspension": daysUntilSuspension,
-		"days_until_deletion":   daysUntilDeletion,
+		"first_failed_at":           domain.FirstFailedAt,
+		"days_until_suspension":     daysUntilSuspension,
+		"days_until_deletion":       daysUntilDeletion,
+		"first_ssl_failed_at":       domain.FirstSSLFailedAt,
+		"ssl_days_until_suspension": sslDaysUntilSuspension,
+		"ssl_days_until_deletion":   sslDaysUntilDeletion,
 		"nameservers":           nameservers,
 		"scan":                  scanInfo,
 	})
@@ -438,6 +460,7 @@ func (h *DomainHandler) RegisterDomain(c *gin.Context) {
 				"dns_synced":              false,
 				"dns_sync_error":          nil,
 				"first_failed_at":         nil,
+			"first_ssl_failed_at":     nil,
 				"suspended_at":            nil,
 				"suspend_reason":          nil,
 				"deleted_at":              nil,
@@ -663,6 +686,7 @@ func (h *DomainHandler) ListMyDomains(c *gin.Context) {
 			"use_default_nameservers": resp.UseDefaultNameservers,
 			"dns_synced":              resp.DNSSynced,
 			"first_failed_at":         resp.FirstFailedAt,
+			"first_ssl_failed_at":     resp.FirstSSLFailedAt,
 			"suspended_at":            resp.SuspendedAt,
 			"suspend_reason":          resp.SuspendReason,
 			"root_domain":             resp.RootDomain,
@@ -2644,6 +2668,7 @@ func (h *DomainHandler) AdminCreateDomainForUser(c *gin.Context) {
 				"dns_synced":              false,
 				"dns_sync_error":          nil,
 				"first_failed_at":         nil,
+			"first_ssl_failed_at":     nil,
 				"suspended_at":            nil,
 				"suspend_reason":          nil,
 				"deleted_at":              nil,

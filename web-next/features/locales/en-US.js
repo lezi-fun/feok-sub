@@ -272,6 +272,8 @@ export default {
     abuseNotice: 'This domain has been flagged for abuse due to malicious content. All operations are disabled, all DNS records have been deleted, and the domain will be automatically deleted in 30 days.',
     pendingDeletionNotice: 'This domain will be automatically deleted in {days} day(s) due to prolonged health check failures. Please resolve the issue to prevent deletion.',
     pendingDeletionSoonNotice: 'This domain will be automatically deleted very soon due to prolonged health check failures. Please resolve the issue immediately.',
+    sslInvalidNotice: 'Invalid SSL certificate: resolution will be suspended in {days} day(s) and the domain deleted after 90 days if not fixed. Please fix the certificate.',
+    sslInvalidSuspendedNotice: 'Resolution suspended due to invalid SSL certificate; the domain will be deleted in {days} day(s). It recovers automatically once the certificate is fixed.',
     pendingDeletionDays: '{days} day(s) until deletion',
     scanStatus: 'Scan Status',
     scanDetails: 'Scan Details',

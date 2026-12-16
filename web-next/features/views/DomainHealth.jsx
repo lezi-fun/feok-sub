@@ -301,6 +301,14 @@ export default observer(function DomainHealth(props) {
       return 'auto-suspend'
     }
 
+    // SSL 无效但网站在线：30 天暂停 / 90 天删除
+    if (report.ssl_status === 'invalid' && report.http_status === 'online' && report.first_ssl_failed_at) {
+      const days = Math.floor((new Date() - new Date(report.first_ssl_failed_at)) / (1000 * 60 * 60 * 24))
+      if (days >= 90) return 'ssl-delete'
+      if (days >= 30) return 'ssl-suspend'
+      return 'ssl-warning'
+    }
+
     // Check if domain is down (HTTP/DNS issues)
     const isDown = report.http_status === 'offline' || report.dns_status === 'failed'
     if (isDown) {
@@ -324,8 +332,8 @@ export default observer(function DomainHealth(props) {
   }
   const getPendingActionClass = (report) => {
     const action = getPendingAction(report)
-    if (action === 'delete' || action === 'auto-suspend') return 'y-chip-danger'
-    if (action === 'suspend' || action === 'warning' || action === 'monitoring') return 'y-chip-warn'
+    if (action === 'delete' || action === 'auto-suspend' || action === 'ssl-delete') return 'y-chip-danger'
+    if (action === 'suspend' || action === 'warning' || action === 'monitoring' || action === 'ssl-suspend' || action === 'ssl-warning') return 'y-chip-warn'
     if (action === 'suspended') return 'y-chip'
     return ''
   }
@@ -339,6 +347,13 @@ export default observer(function DomainHealth(props) {
     }
     if (action === 'monitoring') {
       return t('health.actionPending')
+    }
+    if (action && action.startsWith('ssl-') && report.first_ssl_failed_at) {
+      const days = Math.floor((new Date() - new Date(report.first_ssl_failed_at)) / (1000 * 60 * 60 * 24))
+      if (action === 'ssl-delete') {
+        return 'SSL ' + t('health.willDelete') + ' ' + t('health.daysRemaining', { days: Math.max(0, 90 - days) })
+      }
+      return 'SSL ' + t('health.willSuspend') + ' ' + t('health.daysRemaining', { days: Math.max(0, 30 - days) })
     }
     if (report.first_failed_at) {
       const firstFailedDate = new Date(report.first_failed_at)

@@ -1158,8 +1158,33 @@ func (s *Scanner) updateSummary(domainID uint, dnsStatus, httpStatus, sslStatus,
 
 // computeOverallHealth 计算整体健康状态。
 // SSL 无效（证书链/域名/有效期任一不过）的网站域名降为 degraded，
-// 但不进删除倒计时——倒计时只由 DNS 失败或 HTTP 离线触发（见 handleAutoActions）。
+// 并进入独立的 SSL 倒计时：满 30 天 suspend、满 90 天删除（见 handleAutoActions）。
 // 纯邮件等跳过 Web 检查的域名 SSLStatus 为 none，不受影响。
+
+// SSL 无效倒计时阈值（天）：与宕机 7 天 suspend / 30 天删除分开计时。
+const (
+	sslSuspendAfterDays = 30
+	sslDeleteAfterDays  = 90
+)
+
+// sslCountdownAction 根据 SSL 无效持续天数决定动作：delete/suspend/warn/monitor。
+func sslCountdownAction(days int, suspended bool) string {
+	switch {
+	case days >= sslDeleteAfterDays:
+		return "delete"
+	case days >= sslSuspendAfterDays && !suspended:
+		return "suspend"
+	case days == sslDeleteAfterDays-5 || days == sslDeleteAfterDays-2:
+		return "warn"
+	default:
+		return "monitor"
+	}
+}
+
+// isSSLSuspendReason 判断当前 suspend 是否由 SSL 无效引起（恢复时只解这类）。
+func isSSLSuspendReason(reason *string) bool {
+	return reason != nil && strings.HasPrefix(*reason, "SSL certificate invalid")
+}
 func computeOverallHealth(dnsStatus, httpStatus, sslStatus, safeBrowsingStatus, virusTotalStatus string) string {
 	if safeBrowsingStatus == "unsafe" || virusTotalStatus == "malicious" {
 		return "degraded"
@@ -1298,6 +1323,9 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 
 	// 2. 检测不可访问 - 7天后 suspend, 30天后删除
 	isDown := (summary.DNSStatus == "failed" || summary.HTTPStatus == "offline")
+	// SSL 无效但网站在线：独立计时 30 天 suspend / 90 天删除。
+	// 网站离线时由宕机计时管（更快），SSL 计时不启动也不清零。
+	sslInvalid := summary.SSLStatus == "invalid" && summary.HTTPStatus == "online"
 
 	if isDown {
 		if domain.FirstFailedAt == nil {
@@ -1365,12 +1393,75 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 				telegram.SendDeletionWarning(domain.FullDomain, 30-daysSinceFailure)
 			}
 		}
-	} else {
-		// 域名恢复正常，清除失败记录
-		if domain.FirstFailedAt != nil {
-			domain.FirstFailedAt = nil
+	} else if domain.FirstFailedAt != nil {
+		// 域名恢复正常，清除宕机失败记录。SSL 仍无效且因 SSL 被挂起时不恢复解析。
+		domain.FirstFailedAt = nil
+		restored := false
+		if domain.Status == "suspended" && !sslInvalid {
+			domain.Status = "active"
+			domain.SuspendedAt = nil
+			domain.SuspendReason = nil
+			restored = true
+		}
+		s.db.Save(&domain)
+		if restored {
+			s.setResolutionSuspended(&domain, false)
+		}
+		if domain.Status != "suspended" {
+			telegram.SendHealthAlert(domain.FullDomain,
+				[]string{"Domain is back online"},
+				"Recovery detected")
+		}
+	}
+
+	// 3. SSL 无效（网站在线）- 30天后 suspend, 90天后删除；证书恢复有效清零
+	if sslInvalid && !isDown {
+		if domain.FirstSSLFailedAt == nil {
+			domain.FirstSSLFailedAt = &now
+			s.db.Save(&domain)
+			telegram.SendHealthAlert(domain.FullDomain,
+				[]string{"SSL certificate invalid"},
+				"Monitoring started - will suspend in 30 days if certificate is not fixed")
+		} else {
+			days := int(now.Sub(*domain.FirstSSLFailedAt).Hours() / 24)
+			switch sslCountdownAction(days, domain.Status == "suspended") {
+			case "delete":
+				if err := s.deleteAbuseRecordsForDomain(&domain); err != nil {
+					fmt.Printf("[ERROR] Failed to clean PowerDNS for deleted SSL-invalid domain %s: %v\n", domain.FullDomain, err)
+				}
+				s.db.Delete(&domain)
+				telegram.SendHealthAlert(domain.FullDomain,
+					[]string{"SSL certificate invalid for 90+ days"},
+					"Domain DELETED")
+			case "suspend":
+				domain.Status = "suspended"
+				domain.SuspendedAt = &now
+				reasonText := fmt.Sprintf("SSL certificate invalid for %d days", days)
+				domain.SuspendReason = &reasonText
+				s.db.Save(&domain)
+				s.setResolutionSuspended(&domain, true)
+				history := models.SuspendHistory{
+					DomainID: domain.ID,
+					Reason:   reasonText,
+					Details:  "SSL Status: invalid, HTTP Status: online",
+				}
+				if err := s.db.Create(&history).Error; err != nil {
+					fmt.Printf("[ERROR] Failed to create suspend history for domain %s: %v\n", domain.FullDomain, err)
+				}
+				telegram.SendHealthAlert(domain.FullDomain,
+					[]string{fmt.Sprintf("SSL certificate invalid for %d days", days)},
+					"Domain SUSPENDED")
+			case "warn":
+				telegram.SendDeletionWarning(domain.FullDomain, sslDeleteAfterDays-days)
+			}
+		}
+	} else if summary.SSLStatus == "valid" || summary.SSLStatus == "none" {
+		// 证书恢复有效（或不再是网站域名）：清零 SSL 计时；
+		// 因 SSL 被挂起且网站在线的，恢复解析。
+		if domain.FirstSSLFailedAt != nil {
+			domain.FirstSSLFailedAt = nil
 			restored := false
-			if domain.Status == "suspended" {
+			if domain.Status == "suspended" && isSSLSuspendReason(domain.SuspendReason) && !isDown {
 				domain.Status = "active"
 				domain.SuspendedAt = nil
 				domain.SuspendReason = nil
@@ -1379,10 +1470,10 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 			s.db.Save(&domain)
 			if restored {
 				s.setResolutionSuspended(&domain, false)
+				telegram.SendHealthAlert(domain.FullDomain,
+					[]string{"SSL certificate is valid again"},
+					"Recovery detected")
 			}
-			telegram.SendHealthAlert(domain.FullDomain,
-				[]string{"Domain is back online"},
-				"Recovery detected")
 		}
 	}
 }
