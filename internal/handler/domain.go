@@ -2788,11 +2788,20 @@ func (h *DomainHandler) CleanupExpiredDomains(daysAfterExpiry int) {
 // 默认和自定义 nameservers 都必须在 root zone 中存在 NS 委派。
 // 默认 NS 另外由本 PowerDNS 实例托管独立的 child zone。
 func (h *DomainHandler) updateDomainNSRecordsInPowerDNS(domain *models.Domain, nameservers []string, isDefault bool) {
-	if domain.RootDomain == nil {
-		fmt.Printf("Warning: Cannot update NS records for domain %s: root domain not loaded\n", domain.FullDomain)
+	if err := h.applyDomainNameservers(domain, nameservers, isDefault); err != nil {
+		fmt.Printf("Warning: Failed to update NS records for %s in PowerDNS: %v\n", domain.FullDomain, err)
+		markDomainDNSSyncFailed(h.db, domain.ID, err)
 		return
 	}
+	refreshDomainDNSSyncStatus(h.db, domain.ID)
+}
 
+// applyDomainNameservers 同步把 NS 委派写入 PowerDNS，失败返回错误且父区旧委派保持不变
+// （自定义 NS 时先整体替换委派、成功后才删本地 child zone）。
+func (h *DomainHandler) applyDomainNameservers(domain *models.Domain, nameservers []string, isDefault bool) error {
+	if domain.RootDomain == nil {
+		return fmt.Errorf("root domain not loaded for %s", domain.FullDomain)
+	}
 	rootDomain := domain.RootDomain.Domain
 	subdomainFQDN := domain.FullDomain
 
@@ -2800,38 +2809,27 @@ func (h *DomainHandler) updateDomainNSRecordsInPowerDNS(domain *models.Domain, n
 	if isDefault {
 		defaultNS := ensureCanonicalNS(h.cfg.DNS.DefaultNameservers())
 		if err := h.pdns.EnsureDelegatedZone(subdomainFQDN, rootDomain, defaultNS); err != nil {
-			fmt.Printf("Warning: Failed to create delegated zone for %s in PowerDNS: %v\n", subdomainFQDN, err)
-			markDomainDNSSyncFailed(h.db, domain.ID, err)
-			return
+			return fmt.Errorf("create delegated zone for %s: %w", subdomainFQDN, err)
 		}
-		fmt.Printf("Ensured delegated zone for %s with default nameservers: %v\n", subdomainFQDN, defaultNS)
-		refreshDomainDNSSyncStatus(h.db, domain.ID)
-		return
+		return nil
 	}
 
 	// 使用自定义 NS
 	// 1. 先移除本地 child zone 的旧 DS，避免自定义服务被旧信任链标记为 BOGUS。
 	if err := h.pdns.UnpublishDSFromParentZone(subdomainFQDN, rootDomain); err != nil {
-		fmt.Printf("Warning: Failed to remove old DS records for %s: %v\n", subdomainFQDN, err)
-		return
+		return fmt.Errorf("remove old DS records for %s: %w", subdomainFQDN, err)
 	}
 
-	// 2. 删除子域名的独立 zone（如果存在）
+	// 2. 整体替换父区委派（新 NS 一次写入，失败时旧委派原样保留）。
+	if err := h.pdns.SetDelegation(rootDomain, subdomainFQDN, ensureCanonicalNS(nameservers)); err != nil {
+		return fmt.Errorf("set NS records for %s: %w", subdomainFQDN, err)
+	}
+
+	// 3. 委派已生效后删除子域名的独立 zone（如果存在；不存在不是错误）。
 	if err := h.pdns.DeleteZone(subdomainFQDN); err != nil {
-		// zone 不存在不是错误
 		if !strings.Contains(err.Error(), "not found") && !strings.Contains(err.Error(), "Could not find") {
 			fmt.Printf("Warning: Failed to delete zone for %s in PowerDNS: %v\n", subdomainFQDN, err)
 		}
-	} else {
-		fmt.Printf("Deleted zone for %s (using custom NS)\n", subdomainFQDN)
 	}
-
-	// 3. 用自定义 NS 替换父区委派。
-	if err := h.pdns.SetDelegation(rootDomain, subdomainFQDN, ensureCanonicalNS(nameservers)); err != nil {
-		fmt.Printf("Warning: Failed to set NS records for %s in PowerDNS: %v\n", subdomainFQDN, err)
-		markDomainDNSSyncFailed(h.db, domain.ID, err)
-	} else {
-		fmt.Printf("Updated NS records for %s with custom nameservers: %v\n", subdomainFQDN, nameservers)
-		refreshDomainDNSSyncStatus(h.db, domain.ID)
-	}
+	return nil
 }

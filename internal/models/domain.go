@@ -54,6 +54,8 @@ type Domain struct {
 	FirstSSLFailedAt      *time.Time     `gorm:"index" json:"first_ssl_failed_at,omitempty"` // SSL 无效首次检出（30天suspend/90天删除，独立于宕机计时）
 	SuspendedAt           *time.Time     `json:"suspended_at,omitempty"`                     // When domain was suspended
 	SuspendReason         *string        `gorm:"type:text" json:"suspend_reason,omitempty"`  // Reason for suspension
+	PartnerID             string         `gorm:"size:50;index" json:"partner_id,omitempty"`  // 经合作方 API 注册时的 partnerId（如 lezidomains），普通注册为空
+	PartnerNote           string         `gorm:"type:text" json:"-"`                         // 合作方注册时附带的备注
 	CreatedAt             time.Time      `json:"created_at"`
 	UpdatedAt             time.Time      `json:"updated_at"`
 	DeletedAt             gorm.DeletedAt `gorm:"index" json:"-"`

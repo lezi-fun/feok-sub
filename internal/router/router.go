@@ -64,6 +64,7 @@ func Setup(db *gorm.DB, rdb *redis.Client, cfg *config.Config) *gin.Engine {
 		statusHandler := handler.NewStatusHandler(db, rdb, cfg)
 		sponsorHandler := handler.NewSponsorHandler(db, cfg)
 		partnerApplicationHandler := handler.NewPartnerApplicationHandler(db, rdb, cfg, mailer)
+		partnerAPIHandler := handler.NewPartnerAPIHandler(db, cfg, domainHandler)
 
 		// 公开路由
 		public := api.Group("/public")
@@ -96,6 +97,18 @@ func Setup(db *gorm.DB, rdb *redis.Client, cfg *config.Config) *gin.Engine {
 			// 赞助商
 			public.GET("/sponsors", sponsorHandler.ListPublicSponsors)
 			public.POST("/partner-applications", partnerApplicationHandler.CreatePartnerApplication)
+		}
+
+		// 合作方 API（方向 B，Noxc 合作方协议 v2；partnerId=lezidomains）
+		partner := api.Group("/partner/v1")
+		partner.Use(partnerAPIHandler.PartnerAuthMiddleware())
+		{
+			partner.GET("/roots", partnerAPIHandler.Roots)
+			partner.GET("/check", partnerAPIHandler.Check)
+			partner.GET("/domains", partnerAPIHandler.ListDomains)
+			partner.POST("/domains", partnerAPIHandler.Register)
+			partner.GET("/nameservers", partnerAPIHandler.GetNameservers)
+			partner.POST("/nameservers", partnerAPIHandler.SetNameservers)
 		}
 
 		// 支付回调路由（公开，通过签名验证）
@@ -288,6 +301,11 @@ func Setup(db *gorm.DB, rdb *redis.Client, cfg *config.Config) *gin.Engine {
 			admin.DELETE("/sponsors/:id", sponsorHandler.AdminDeleteSponsor)
 			admin.GET("/sponsor-settings", sponsorHandler.AdminGetSponsorSettings)
 			admin.PUT("/sponsor-settings", sponsorHandler.AdminUpdateSponsorSettings)
+
+			admin.GET("/partner-api", partnerAPIHandler.AdminStatus)
+			admin.PUT("/partner-api", partnerAPIHandler.AdminSetEnabled)
+			admin.POST("/partner-api/keys", partnerAPIHandler.AdminCreateKey)
+			admin.DELETE("/partner-api/keys/:id", partnerAPIHandler.AdminRevokeKey)
 
 			admin.GET("/partner-applications", partnerApplicationHandler.ListPartnerApplications)
 			admin.PUT("/partner-applications/:id", partnerApplicationHandler.UpdatePartnerApplication)
