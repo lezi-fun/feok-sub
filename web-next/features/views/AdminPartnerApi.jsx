@@ -119,6 +119,7 @@ export default observer(function AdminPartnerApi() {
                     onChange={(e) => (keyName.value = e.target.value)}
                     placeholder="如 zerexa-prod"
                     autoComplete="off"
+                    className="input input-bordered w-full"
                   />
                 </label>
                 <button type="button" className="btn btn-primary gap-1.5" disabled={busy.value} onClick={createKey}>
