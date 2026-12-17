@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText } from '@/components/shared-element'
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
@@ -11,6 +12,33 @@ import { Search, SearchX, TriangleAlert } from 'lucide-react'
 import axios from '../utils/axios'
 import YLoader from '../components/brand/YLoader'
 import StatusDot from '../components/ui/StatusDot'
+
+function WhoisHeading({ domain }) {
+  const { t } = useI18n()
+  return <>
+    <nav
+      aria-label="Breadcrumb"
+      className="flex items-center gap-2 font-mono text-eyebrow uppercase"
+    >
+      <Link href="/" className="text-y-faint transition-colors hover:text-y-text">
+        {t('nav.home')}
+      </Link>
+      <span aria-hidden="true" className="text-y-faint">
+        /
+      </span>
+      <span className="text-y-mint-text">{t('whois.breadcrumb')}</span>
+    </nav>
+    <h1
+      className={
+        'mt-4 break-all font-mono text-[clamp(1.75rem,5vw,2.75rem)] font-medium leading-tight tracking-[-0.03em] text-y-text'
+      }
+    >
+      <SharedText name="search-domain">{domain}</SharedText>
+    </h1>
+    <p className="y-lead mt-3">{t('uiPublic.whois.registrationDesc')}</p>
+  </>
+}
+
 export default observer(function WhoisDetail(props) {
   const { t, locale } = useI18n()
   const route = useRoute()
@@ -71,7 +99,10 @@ export default observer(function WhoisDetail(props) {
       <div className="y-container py-14 sm:py-16">
         <div className="mx-auto max-w-3xl">
           {loading.value ? (
-            <YLoader label={t('common.loading')} className="min-h-[300px]" />
+            <div>
+              <WhoisHeading domain={domain.value} />
+              <YLoader label={t('common.loading')} className="min-h-[300px]" />
+            </div>
           ) : notFound.value ? (
             <div className="y-panel flex flex-col items-center px-6 py-14 text-center">
               <span className="y-icon-tile">
@@ -94,26 +125,7 @@ export default observer(function WhoisDetail(props) {
             </div>
           ) : whois.value ? (
             <div>
-              <nav
-                aria-label="Breadcrumb"
-                className="flex items-center gap-2 font-mono text-eyebrow uppercase"
-              >
-                <Link href="/" className="text-y-faint transition-colors hover:text-y-text">
-                  {t('nav.home')}
-                </Link>
-                <span aria-hidden="true" className="text-y-faint">
-                  /
-                </span>
-                <span className="text-y-mint-text">{t('whois.breadcrumb')}</span>
-              </nav>
-              <h1
-                className={
-                  'mt-4 break-all font-mono text-[clamp(1.75rem,5vw,2.75rem)] font-medium leading-tight tracking-[-0.03em] text-y-text'
-                }
-              >
-                {whois.value.full_domain}
-              </h1>
-              <p className="y-lead mt-3">{t('uiPublic.whois.registrationDesc')}</p>
+              <WhoisHeading domain={whois.value.full_domain} />
               {whois.value.days_until_deletion !== null && whois.value.days_until_deletion !== undefined ? (
                 <div
                   className={clsx(

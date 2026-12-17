@@ -1,9 +1,10 @@
 'use client'
 
+import { SharedText, usePreview } from '@/components/shared-element'
 import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
-import { useBox, useMount, useRoute, useRouter, useI18n, Dynamic } from '@/features/hooks'
+import { useBox, useMount, useRoute, useI18n, Dynamic } from '@/features/hooks'
 import {
   ArrowLeft,
   Calendar,
@@ -22,9 +23,10 @@ import DOMPurify from 'dompurify'
 import YLoader from '../components/brand/YLoader'
 export default observer(function AnnouncementDetail(props) {
   const route = useRoute()
-  const router = useRouter()
+  const items = usePreview('announcements')
+  const preview = items?.find(item => String(item.id) === route.params.id)
   const { t, te, locale } = useI18n()
-  const announcement = useBox(null)
+  const announcement = useBox(preview)
   const loading = useBox(true)
   const error = useBox(null)
   useMount(async () => {
@@ -85,7 +87,7 @@ export default observer(function AnnouncementDetail(props) {
           <Link href="/announcements" className="btn btn-ghost btn-sm -ml-3 gap-1.5 text-y-muted">
             <ArrowLeft size={16} strokeWidth={1.5} /> {t('announcement.back')}
           </Link>
-          {loading.value ? (
+          {loading.value && !announcement.value ? (
             <YLoader label={t('common.loading')} className="mt-6" />
           ) : error.value ? (
             <div className="y-panel mt-6 flex flex-col items-center px-6 py-14 text-center">
@@ -116,7 +118,9 @@ export default observer(function AnnouncementDetail(props) {
                     </span>
                   ) : null}
                 </div>
-                <h1 className="y-h1 mt-5 break-words">{announcement.value.title}</h1>
+                <h1 className="y-h1 mt-5 break-words">
+                  <SharedText name={`news-${announcement.value.id}`}>{announcement.value.title}</SharedText>
+                </h1>
                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-y-faint">
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar size={16} strokeWidth={1.5} />{' '}
@@ -135,14 +139,16 @@ export default observer(function AnnouncementDetail(props) {
                   </span>
                 </div>
               </header>
-              <div className="y-panel mt-8 p-6 sm:p-10">
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: formatContent(announcement.value.content),
-                  }}
-                  className="prose max-w-none sm:prose-lg"
-                />
-              </div>
+              {loading.value ? <YLoader label={t('common.loading')} className="mt-8" /> : (
+                <div className="y-panel mt-8 p-6 sm:p-10">
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: formatContent(announcement.value.content),
+                    }}
+                    className="prose max-w-none sm:prose-lg"
+                  />
+                </div>
+              )}
             </article>
           ) : null}
         </div>

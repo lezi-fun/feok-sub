@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, useDomainPreview } from '@/components/shared-element'
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
@@ -58,6 +59,13 @@ import { formatDate as formatDateUtil, formatDateTime, daysUntilExpiry, addYears
 import { DOCS_PATH } from '../config/links'
 import { DnsEditor as DnsRecords } from '@/components/dns-editor'
 import { Dnssec as DnssecCard } from '@/components/dnssec'
+
+function DomainTitle({ domain }) {
+  return <span className="y-domain break-anywhere text-2xl leading-8 tracking-[-0.02em]">
+    <SharedText name={`domain-${domain.id}`}>{domain.full_domain}</SharedText>
+  </span>
+}
+
 export default observer(function Domains(props) {
   const route = useRoute()
   const router = useRouter()
@@ -70,8 +78,12 @@ export default observer(function Domains(props) {
 
   // FOSSBilling 是否启用
   const fossbillingEnabled = derived(() => siteConfig.fossbilling?.enabled || false)
-  const domains = useBox([])
+  const fetched = useBox([])
   const loading = useBox(true)
+  const previous = useDomainPreview(loading.value ? undefined : fetched.value)
+  const initialId = useBox(Number(route.query.d) || previous?.[0]?.id)
+  const previewing = loading.value && !fetched.value.length && Boolean(previous?.length)
+  const domains = derived(() => previewing ? previous : fetched.value)
   const submitting = useBox(false)
 
   // Modal states
@@ -326,7 +338,7 @@ export default observer(function Domains(props) {
     loading.value = true
     try {
       const response = await axios.get('/api/domains')
-      domains.value = response.data.domains ?? []
+      fetched.value = response.data.domains ?? []
     } catch (error) {
       console.error('Failed to fetch domains:', error)
     } finally {
@@ -335,12 +347,14 @@ export default observer(function Domains(props) {
   }
 
   // Selection is kept in the URL (?d=<id>) so reloads and bookmarks restore it.
-  const activeDomain = derived(() => {
+  const selected = derived(() => {
     const list = domains.value
     if (!list.length) return null
     const q = Number(route.query.d)
     return list.find((d) => d.id === q) || list[0]
   })
+  // Until the API confirms ownership, only draw the list and the heading.
+  const activeDomain = derived(() => previewing ? null : selected.value)
   // Only an explicit selection changes the URL. A late response must not
   // replace a navigation already in flight. This is local state, no RSC fetch.
   const selectDomain = (domain) => {
@@ -1201,7 +1215,7 @@ export default observer(function Domains(props) {
             </section>
           ) : (
             <main className="flex flex-col gap-8 lg:flex-row lg:items-start">
-              <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
+              <aside inert={previewing} className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
                 <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.03em] text-y-text">
                   {t('app2.domains.title')}
                 </h1>
@@ -1268,7 +1282,7 @@ export default observer(function Domains(props) {
                       type="button"
                       role="listitem"
                       aria-pressed={
-                        activeDomain.value && row.domain.id === activeDomain.value.id ? 'true' : 'false'
+                        selected.value && row.domain.id === selected.value.id ? 'true' : 'false'
                       }
                       onClick={($event) => {
                         selectDomain(row.domain)
@@ -1276,7 +1290,7 @@ export default observer(function Domains(props) {
                       className={clsx(
                         'flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 py-2 text-left transition-colors hover:bg-y-surface-2',
                         {
-                          'bg-y-surface-2': activeDomain.value && row.domain.id === activeDomain.value.id,
+                          'bg-y-surface-2': selected.value && row.domain.id === selected.value.id,
                         },
                       )}
                     >
@@ -1362,13 +1376,28 @@ export default observer(function Domains(props) {
                   </button>
                 ) : null}
               </aside>
-              {activeDomain.value ? (
-                <section key={activeDomain.value.id} className="domain-detail flex min-w-0 flex-1 flex-col gap-5">
+              {previewing ? (
+                <section className="min-w-0 flex-1" role="status" aria-label={t('uiDomains.loading')}>
                   <div className="domain-heading">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="y-domain break-anywhere text-2xl leading-8 tracking-[-0.02em]">
-                        {activeDomain.value.full_domain}
-                      </span>
+                      <DomainTitle domain={selected.value} />
+                      <span className="w-[18px] shrink-0" aria-hidden />
+                    </div>
+                    <div className="invisible flex items-center gap-2" aria-hidden>
+                      {!isLifetime(selected.value) && <span className="btn btn-outline btn-sm gap-1.5">
+                        <RefreshCw size={14} strokeWidth={1.5} /> {t('app2.domains.renew')}
+                      </span>}
+                      <span className="h-[38px] w-[38px]" />
+                    </div>
+                  </div>
+                  <div className="pending-rows mt-5" aria-hidden />
+                </section>
+              ) : activeDomain.value ? (
+                <section key={activeDomain.value.id} className="domain-detail flex min-w-0 flex-1 flex-col gap-5"
+                  data-previewed={previous?.length && initialId.value === activeDomain.value.id ? '' : undefined}>
+                  <div className="domain-heading">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <DomainTitle domain={activeDomain.value} />
                       <a
                         href={'https://' + activeDomain.value.full_domain}
                         target="_blank"

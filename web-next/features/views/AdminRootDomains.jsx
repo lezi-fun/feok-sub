@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, useRootPreview } from '@/components/shared-element'
 import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
 import Link from '@/components/route-link'
@@ -34,6 +35,8 @@ export default observer(function AdminRootDomains(props) {
   const loading = useBox(true)
   const submitting = useBox(false)
   const rootDomains = useBox([])
+  const previous = useRootPreview(loading.value ? undefined : rootDomains.value)
+  const rows = loading.value ? previous : rootDomains.value
   const showCreateModal = useBox(false)
   const showEditModal = useBox(false)
   const editingDomain = useBox(null)
@@ -384,9 +387,9 @@ export default observer(function AdminRootDomains(props) {
           }
         />
         <section className="y-panel overflow-hidden">
-          {loading.value ? (
+          {loading.value && !rows?.length ? (
             <YLoader label={t('common.loading')} />
-          ) : rootDomains.value.length === 0 ? (
+          ) : !rows?.length ? (
             <EmptyState
               title={t('admin.noRootDomains')}
               description={t('admin.noRootDomainsDesc')}
@@ -402,7 +405,7 @@ export default observer(function AdminRootDomains(props) {
               </button>
             </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" aria-busy={loading.value} inert={loading.value}>
               <table data-responsive="rows" className="y-table">
                 <thead>
                   <tr>
@@ -416,11 +419,13 @@ export default observer(function AdminRootDomains(props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(rootDomains.value ?? []).map((domain) => (
+                  {rows.map((domain) => (
                     <tr key={domain.id}>
                       <td data-label={t('uiAdmin1.rootDomains.columns.domain')} className="min-w-[14rem]">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="y-domain text-[15px]">.{domain.domain}</span>
+                          <span className="y-domain shared-inline text-[15px]">
+                            .<SharedText name={`root-${domain.id}`}>{domain.domain}</SharedText>
+                          </span>
                           {domain.is_hot ? (
                             <span className="y-chip-warn">
                               <Flame size={12} strokeWidth={1.5} /> {t('admin.hot')}

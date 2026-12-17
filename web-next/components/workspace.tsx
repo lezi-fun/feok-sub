@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, useDomainPreview } from '@/components/shared-element'
 import Link from '@/components/route-link'
 import { useRouter } from 'next/navigation'
 import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, Plus } from 'lucide-react'
@@ -66,7 +67,8 @@ function EmptyDomains() {
 export function Dashboard() {
   const { t, session } = useUi()
   const { data, error, loading, reload } = useDomains()
-  const domains = data?.domains ?? []
+  const previous = useDomainPreview(data?.domains)
+  const domains = data?.domains ?? (loading ? previous : undefined) ?? []
   return <Workspace>
     <div className="page-title dashboard-welcome">
       <div><h1>{session?.user ? t(`你好，${session.user.username}`, `Hello, ${session.user.username}`) : t('域名概览', 'Domain overview')}</h1>
@@ -84,10 +86,12 @@ export function Dashboard() {
         <h2>{t('最近的域名', 'Recent domains')}</h2>
         <Link href="/domains">{t('查看全部', 'View all')} <ArrowUpRight size={14} aria-hidden /></Link>
       </div>
-      {loading && <div className="pending-rows" role="status" aria-label={t('正在加载域名', 'Loading domains')} />}
+      {loading && !domains.length && <div className="pending-rows" role="status" aria-label={t('正在加载域名', 'Loading domains')} />}
       {domains.slice(0, 5).map(domain => <Link className="recent-domain" key={domain.id} href={'/domains?d=' + domain.id}>
         <span className="domain-symbol"><Globe2 size={18} aria-hidden /></span>
-        <strong className="mono break-word">{domain.full_domain}</strong>
+        <strong className="mono break-word">
+          <SharedText name={`domain-${domain.id}`}>{domain.full_domain}</SharedText>
+        </strong>
         {isLifetime(domain) && <LifetimeLabel />}<DomainState status={domain.status} />
         <ChevronRight size={16} className="muted" aria-hidden />
       </Link>)}

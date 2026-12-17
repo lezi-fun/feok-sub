@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, usePreview } from '@/components/shared-element'
 import { Fragment } from 'react'
 import DOMPurify from 'dompurify'
 import Link from '@/components/route-link'
@@ -14,6 +15,8 @@ export default observer(function Announcements(props) {
   const { t, locale } = useI18n()
   const announcements = useBox([])
   const loading = useBox(true)
+  const previous = usePreview('announcements', loading.value ? undefined : announcements.value)
+  const items = loading.value ? previous : announcements.value
   useMount(async () => {
     await fetchAnnouncements()
   })
@@ -73,9 +76,9 @@ export default observer(function Announcements(props) {
           <p className="y-lead mt-4">{t('announcement.subtitle')}</p>
         </div>
         <div className="mt-10">
-          {loading.value ? (
+          {loading.value && !items ? (
             <YLoader label={t('common.loading')} />
-          ) : announcements.value.length === 0 ? (
+          ) : !items?.length ? (
             <div className="y-panel">
               <EmptyState
                 title={t('announcement.noAnnouncements')}
@@ -84,7 +87,7 @@ export default observer(function Announcements(props) {
             </div>
           ) : (
             <div className="grid gap-3">
-              {(announcements.value ?? []).map((announcement) => (
+              {items.map((announcement) => (
                 <Link
                   key={announcement.id}
                   href={`/announcements/${announcement.id}`}
@@ -105,7 +108,9 @@ export default observer(function Announcements(props) {
                         </span>
                       ) : null}
                     </div>
-                    <h2 className="y-h3 mt-3">{announcement.title}</h2>
+                    <h2 className="y-h3 mt-3">
+                      <SharedText name={`news-${announcement.id}`}>{announcement.title}</SharedText>
+                    </h2>
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-y-faint">
                       <span>{formatDate(announcement.published_at || announcement.created_at)}</span>
                       {announcement.author_name ? (

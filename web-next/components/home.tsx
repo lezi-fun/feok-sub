@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, usePreview } from './shared-element'
 import { ChoiceSelect } from '@/components/choice-select'
 import Image from 'next/image'
 import Link from '@/components/route-link'
@@ -45,6 +46,9 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
     subdomain: name.trim().toLowerCase(),
     root_domain_id: root ? String(root.id) : '',
   })
+  usePreview('search', result && root ? {
+    label: name.trim().toLowerCase(), rootId: root.id, fullDomain: result.full_domain,
+  } : undefined)
   const returnUrl = '/?' + parameters
   const login = '/login?next=' + encodeURIComponent(returnUrl)
   const levelLocked = root?.min_user_level && session?.user &&
@@ -181,7 +185,7 @@ export function Home({ initialName, initialRoot }: { initialName: string; initia
             )}
             {result && (
               <div className="feedback search-result" role="status">
-                <div><strong className="mono break-word">{result.full_domain}</strong>
+                <div><strong className="mono break-word"><SharedText name="search-domain">{result.full_domain}</SharedText></strong>
                   <p className={result.available ? 'positive' : 'muted'}>{result.available ? t('可以注册', 'Available') : t('已被注册', 'Taken')}</p>
                   {result.available && !root?.is_free && root?.price_per_year != null && (
                     <p className="muted">{root.price_per_year} {currency}{t(' / 年', ' / year')}</p>

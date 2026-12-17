@@ -1,5 +1,6 @@
 'use client'
 
+import { PreviewProvider } from './shared-element'
 import { usePathname } from 'next/navigation'
 import { useLayoutEffect, useRef, ViewTransition, type ReactNode } from 'react'
 
@@ -47,8 +48,12 @@ export function RouteViewport({ children }: { children: ReactNode }) {
     // Admin pages use a local entrance on their own content. The outer frame
     // stays live even when the data arrives late or navigation is interrupted.
     const adminStep = inAdmin(from.path) && inAdmin(path)
-    viewport.toggleAttribute('data-admin-step', adminStep)
-    if (adminStep) return
+    if (adminStep) {
+      const shared = path === '/admin' || from.path === '/admin' || isDetail(path, from.path) || isDetail(from.path, path)
+      viewport.dataset.adminStep = shared ? 'shared' : 'sibling'
+      return
+    }
+    delete viewport.dataset.adminStep
 
     // History navigation and browsers without native transitions can commit
     // synchronously. Animate once, without taking a snapshot or delaying input.
@@ -70,8 +75,10 @@ export function RouteViewport({ children }: { children: ReactNode }) {
   }, [path])
 
   return <main id="main-content" ref={main}>
-    <ViewTransition key={inAdmin(path) ? '/admin' : path} name="feok-page" update="none">
-      <div ref={page} className="page-arrival">{children}</div>
-    </ViewTransition>
+    <PreviewProvider path={path}>
+      <ViewTransition key={inAdmin(path) ? '/admin' : path} name="feok-page" update="none">
+        <div ref={page} className="page-arrival">{children}</div>
+      </ViewTransition>
+    </PreviewProvider>
   </main>
 }

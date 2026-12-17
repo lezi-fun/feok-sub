@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, usePreview } from '@/components/shared-element'
 import { ChoiceSelect } from '@/components/choice-select'
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
@@ -8,7 +9,7 @@ import { Fragment, useRef } from 'react'
 import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
-import { useBox, derived, useMount, useRoute, useI18n, useToast } from '@/features/hooks'
+import { useBox, derived, useMount, useRoute, useI18n, useToast, Message } from '@/features/hooks'
 import axios from '../utils/axios'
 import { ArrowLeft, Search, UserRound, Ban, CircleCheck, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
@@ -21,8 +22,10 @@ export default observer(function AdminRootDomainDomains(props) {
   const toast = useToast()
   const rootDomainId = route.params.id
   const rootDomain = useBox(null)
+  const previous = usePreview('roots')?.find(item => String(item.id) === rootDomainId)
   const domains = useBox([])
   const loading = useBox(true)
+  const label = rootDomain.value?.domain ?? (loading.value ? previous?.domain : null)
   const searchQuery = useBox('')
   const showUserModal = useBox(false)
   const selectedUser = useBox(null)
@@ -203,24 +206,15 @@ export default observer(function AdminRootDomainDomains(props) {
           <PageHeader
             eyebrow={t('shell.adminArea')}
             description={t('uiAdmin1.rootDomainDomains.description')}
-            title={
-              <>
-                {rootDomain.value ? (
-                  <Fragment>
-                    {t('admin.domainsUnder', {
-                      domain: rootDomain.value.domain,
-                    })}
-                  </Fragment>
-                ) : (
-                  <span className="text-y-faint">…</span>
-                )}
-              </>
-            }
+            title={label ? (
+              <Message className="shared-inline" keypath="admin.domainsUnder"
+                domain={<SharedText name={`root-${rootDomainId}`}>{label}</SharedText>} />
+            ) : <span className="text-y-faint">…</span>}
             actions={
               <>
                 <span className="y-chip font-mono">
                   {t('uiAdmin1.domainCount', {
-                    count: pagination.value.total,
+                    count: loading.value && !rootDomain.value ? previous?.registration_count ?? 0 : pagination.value.total,
                   })}
                 </span>
               </>

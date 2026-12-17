@@ -1,5 +1,6 @@
 'use client'
 
+import { SharedText, usePreview } from '@/components/shared-element'
 import { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -20,6 +21,9 @@ import PageHeader from '../components/ui/PageHeader'
 import YLoader from '../components/brand/YLoader'
 export default observer(function DomainCheckout(props) {
   const route = useRoute()
+  const search = usePreview('search')
+  const preview = search && search.label === route.query.subdomain && search.rootId === Number(route.query.root_domain_id)
+    ? search.fullDomain : undefined
   const router = useRouter()
   const toast = useToast()
   const { t, locale } = useI18n()
@@ -185,7 +189,7 @@ export default observer(function DomainCheckout(props) {
   return (
     <>
       <div className="y-page">
-        {loading.value ? (
+        {loading.value && !preview ? (
           <YLoader label={t('uiUser.common.loading')} />
         ) : (
           <Fragment>
@@ -212,12 +216,15 @@ export default observer(function DomainCheckout(props) {
                     <Globe size={20} strokeWidth={1.5} />
                   </span>
                   <div className="min-w-0">
-                    <p className="y-domain text-xl">{fullDomain.value}</p>
-                    <p className="mt-1 text-sm text-y-muted">
-                      {rootDomain.value?.description || t('uiUser.checkout.premium')}
+                    <p className="y-domain text-xl">
+                      <SharedText name="search-domain">{fullDomain.value || preview}</SharedText>
+                    </p>
+                    <p className="mt-1 min-h-5 text-sm text-y-muted">
+                      {!loading.value && (rootDomain.value?.description || t('uiUser.checkout.premium'))}
                     </p>
                   </div>
                 </section>
+                {loading.value ? <YLoader label={t('uiUser.common.loading')} /> : <>
                 <section className="y-panel">
                   <div className="y-panel-header">
                     <h2 className="y-h3">{t('uiUser.checkout.termTitle')}</h2>
@@ -346,8 +353,9 @@ export default observer(function DomainCheckout(props) {
                     ) : null}
                   </div>
                 </section>
+                </>}
               </div>
-              <aside className="y-panel lg:sticky lg:top-20">
+              {!loading.value && <aside className="y-panel lg:sticky lg:top-20">
                 <div className="y-panel-header">
                   <h2 className="y-h3">{t('uiUser.checkout.summary')}</h2>
                   {calculating.value ? <span className="loading loading-spinner loading-xs" /> : null}
@@ -426,7 +434,7 @@ export default observer(function DomainCheckout(props) {
                     {t('common.cancel')}
                   </button>
                 </div>
-              </aside>
+              </aside>}
             </div>
           </Fragment>
         )}

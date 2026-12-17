@@ -1,5 +1,6 @@
 'use client'
 
+import { adminTitleName, SharedText } from '@/components/shared-element'
 import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import { useBox, derived, useMount, useI18n, useCurrency, useSiteConfigStore, Dynamic } from '@/features/hooks'
@@ -166,7 +167,9 @@ export default observer(function AdminDashboard(props) {
                   <Dynamic as={item.icon} size={18} strokeWidth={1.5} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-y-text">{item.title}</span>
+                  <span className="block truncate text-sm font-medium text-y-text">
+                    <SharedText name={adminTitleName(item.to)}>{item.title}</SharedText>
+                  </span>
                   <span className="mt-0.5 block truncate text-xs text-y-muted">{item.description}</span>
                 </span>
                 <ChevronRight
