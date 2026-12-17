@@ -91,7 +91,12 @@ export function Providers({ children }: { children: ReactNode }) {
       void root.offsetWidth
       const layoutWidth = Math.max(root.clientWidth, document.body.getBoundingClientRect().width)
       const visualWidth = window.visualViewport?.width || window.innerWidth
-      if (Math.abs(layoutWidth - visualWidth) > 2 || Math.abs(layoutWidth - window.innerWidth) > 2) {
+      // Body can report full width while the content column stays stuck
+      // narrow; check where the content actually ends.
+      const content = document.querySelector('.site-content')
+      const contentRight = content ? content.getBoundingClientRect().right : visualWidth
+      if (Math.abs(layoutWidth - visualWidth) > 2 || Math.abs(layoutWidth - window.innerWidth) > 2 ||
+        visualWidth - contentRight > 2) {
         const last = Number(sessionStorage.getItem('feok-resize-reload') || 0)
         if (Date.now() - last > 10000) {
           sessionStorage.setItem('feok-resize-reload', String(Date.now()))

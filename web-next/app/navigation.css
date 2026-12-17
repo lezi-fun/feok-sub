@@ -197,7 +197,10 @@ body:has(.oauth-stage) { overflow: hidden; }
 .desktop-sidebar { display: none; }
 @media (min-width: 1024px) {
   html { scroll-padding-top: 20px; scrollbar-gutter: stable; background: var(--bg); }
-  body { flex-direction: row; }
+  /* Grid (not flex row): iPad WebKit can leave a flex:1 content column
+     stuck at its pre-resize width, with black space on the right. */
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .site-content { width: 100%; min-width: 0; }
   .desktop-sidebar {
     --rail-width: clamp(222px, 18vw, 248px);
     display: flex; flex-direction: column; flex: none; align-self: flex-start;
