@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useLayoutEffect, useState } from 'react'
 import { api } from './api'
 
 export function useJson<T>(path: string | null, authenticated = false) {
@@ -8,7 +8,8 @@ export function useJson<T>(path: string | null, authenticated = false) {
   const [result, setResult] = useState<{ path: string; data?: T; error?: unknown }>()
   const reload = useCallback(() => setRequest(value => value + 1), [])
 
-  useEffect(() => {
+  // Fetch in parallel with the entrance animation.
+  useLayoutEffect(() => {
     if (!path) return
     const controller = new AbortController()
     api<T>(path, { authenticated, signal: controller.signal }).then(

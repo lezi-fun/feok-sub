@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, useUnmount, useWatch, afterPaint, useRoute, useI18n } from '@/features/hooks'

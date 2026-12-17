@@ -4,7 +4,7 @@ import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
 import { Fragment } from 'react'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import {
@@ -341,15 +341,13 @@ export default observer(function Domains(props) {
     const q = Number(route.query.d)
     return list.find((d) => d.id === q) || list[0]
   })
+  // Only an explicit selection changes the URL. A late response must not
+  // replace a navigation already in flight. This is local state, no RSC fetch.
   const selectDomain = (domain) => {
-    if (String(domain.id) !== String(route.query.d || '')) {
-      router.replace({
-        query: {
-          ...route.query,
-          d: domain.id,
-        },
-      })
-    }
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('d') === String(domain.id)) return
+    url.searchParams.set('d', String(domain.id))
+    window.history.replaceState(null, '', url)
   }
   const parseNameservers = (domain) => {
     if (domain?.nameservers) {
@@ -368,14 +366,6 @@ export default observer(function Domains(props) {
     activeDomain,
     (d, prev) => {
       if (!d) return
-      if (String(d.id) !== String(route.query.d || '')) {
-        router.replace({
-          query: {
-            ...route.query,
-            d: d.id,
-          },
-        })
-      }
       if (!prev || prev.id !== d.id || prev.use_default_nameservers !== d.use_default_nameservers) {
         segOverride.value = null
         inlineNS.value = parseNameservers(d)
@@ -1188,8 +1178,16 @@ export default observer(function Domains(props) {
     <>
       <div>
         <div className="y-page-wide">
-          {loading.value ? (
-            <YLoader label={t('uiDomains.loading')} />
+          {loading.value && !domains.value.length ? (
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-start" role="status" aria-label={t('uiDomains.loading')}>
+              <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
+                <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.03em] text-y-text">
+                  {t('app2.domains.title')}
+                </h1>
+                <div className="y-panel p-4" aria-hidden><div className="pending-rows" /></div>
+              </aside>
+              <div className="y-panel flex-1 p-6" aria-hidden><div className="pending-rows" /></div>
+            </div>
           ) : domains.value.length === 0 ? (
             <section className="y-panel">
               <EmptyState

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { Compass } from 'lucide-react'
 import { useUi } from '@/components/providers'
 

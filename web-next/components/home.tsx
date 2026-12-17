@@ -2,7 +2,7 @@
 
 import { ChoiceSelect } from '@/components/choice-select'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, ArrowUpRight, Globe2, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'

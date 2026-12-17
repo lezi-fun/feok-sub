@@ -40,26 +40,79 @@
   .portal :where(input:not([type="checkbox"],[type="radio"]), select, textarea):focus { font-size: 16px; }
   .view-toast { max-width: calc(100vw - 26px); }
 }
+#main-content { display: flex; flex-direction: column; }
+.page-arrival { flex: 1; min-width: 0; }
+.portal .btn { animation: none; }
+.pending-rows, .stat-grid[aria-busy="true"] strong {
+  --placeholder: color-mix(in srgb, var(--muted) 17%, var(--surface));
+}
+.stat-grid[aria-busy="true"] strong {
+  height: 1lh; width: min(2em, 80%);
+  background: linear-gradient(var(--placeholder) 0 0) left center / 100% .66em no-repeat;
+}
+.pending-rows {
+  height: 126px;
+  background:
+    linear-gradient(var(--placeholder) 34px, transparent 34px) left 0 top 14px / 34px 63px,
+    linear-gradient(var(--placeholder) 12px, transparent 12px) left 48px top 25px / min(47%, 192px) 63px,
+    linear-gradient(var(--placeholder) 12px, transparent 12px) right 0 top 25px / 15% 63px;
+  background-repeat: repeat-y;
+}
+
+.route-progress {
+  position: fixed; z-index: 60; inset: 0 0 auto; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--accent), #45dcb9); transform-origin: left;
+}
 @media (prefers-reduced-motion: no-preference) {
-  /* Keep site navigation anchored while the old page yields to its replacement. */
+  .pending-rows, .stat-grid[aria-busy="true"] strong { animation: placeholder 1s ease-in-out infinite alternate; }
+  @keyframes placeholder { from { opacity: .5; } to { opacity: 1; } }
+  .route-progress { animation: route-wait 2s cubic-bezier(.12,.66,.2,1) 130ms both; }
+  @keyframes route-wait {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(.93); }
+  }
+
+  /* The snapshots inherit these values from the root. Never move the navigation. */
+  :root { --page-x: 0px; --page-y: 11px; }
+  :root:has(#main-content[data-motion="detail"]) { --page-x: clamp(20px, 3vw, 36px); --page-y: 0px; }
+  :root:has(#main-content[data-motion="back"]) { --page-x: clamp(-32px, -3vw, -18px); --page-y: 0px; }
+  :root:has(#main-content[data-motion="auth"]) { --page-y: 0px; }
   ::view-transition { pointer-events: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   ::view-transition-old(root) { opacity: 0; }
   ::view-transition-group(feok-page) { animation: none; }
   ::view-transition-old(feok-page), ::view-transition-new(feok-page) {
-    object-fit: none; object-position: center top; mix-blend-mode: normal;
-    transform-origin: center 12vh;
+    object-fit: none; object-position: center top; mix-blend-mode: plus-lighter;
   }
-  ::view-transition-old(feok-page) { animation: page-leave 155ms ease-in both; }
-  ::view-transition-new(feok-page) { animation: page-arrive 315ms var(--ease-out) 45ms both; }
+  /* Complementary opacity keeps the surface at constant brightness. */
+  ::view-transition-old(feok-page) {
+    animation: page-leave 175ms ease-out both, reveal 155ms linear reverse both;
+  }
+  ::view-transition-new(feok-page) {
+    animation: page-arrive 265ms var(--ease-out) both, reveal 155ms linear both;
+  }
+  /* Release data-backed views earlier so a fast response replaces the
+     placeholder before a loading spinner starts to appear. */
+  :root:has(#main-content .view-loader)::view-transition-new(feok-page) { animation-duration: 175ms, 155ms; }
   @keyframes page-leave {
-    to { opacity: 0; transform: translateY(-7px) scale(.994); }
+    to { transform: translate(calc(var(--page-x) * -.36), calc(var(--page-y) * -.5)); }
   }
   @keyframes page-arrive {
-    from { opacity: 0; transform: translateY(14px) scale(.995); }
-    to { opacity: 1; transform: none; }
+    from { transform: translate(var(--page-x), var(--page-y)); }
+    to { transform: none; }
   }
-  .page-arrival[data-arrive]:not(:has(.oauth-stage)) { animation: page-arrive 285ms var(--ease-out); }
+  .page-arrival[data-arrive]:not(:has(.oauth-stage, .modal-open, dialog[open], .dnssec-dialog-scrim)) {
+    animation: page-fallback .22s var(--ease-out);
+  }
+  @keyframes page-fallback {
+    from { opacity: .58; translate: var(--page-x) var(--page-y); }
+    to { opacity: 1; translate: none; }
+  }
+  #main-content[data-admin-step] .admin-content { animation: admin-enter .19s var(--ease-out); }
+  @keyframes admin-enter {
+    from { opacity: .89; translate: calc(var(--page-x) * .45) calc(var(--page-y) * .55); }
+    to { opacity: 1; translate: none; }
+  }
 
   :root[data-theme-shift]::view-transition-old(root) { opacity: 1; }
   :root[data-theme-shift]::view-transition-new(root) { animation: color-reveal .42s cubic-bezier(.25,.66,.35,1) both; }
@@ -83,24 +136,21 @@
     to { opacity: 1; scale: 1; translate: 0 0; }
   }
   @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
-  .account-card, .oauth-panel, .view-empty, .view-toast, .portal .modal-open .modal-box {
+  .oauth-panel, .view-toast, .portal .modal-open .modal-box {
     animation: settle .24s var(--ease-out) backwards;
   }
-  .search-result, .feedback, .domain-detail, .recent-domains, .docs-body,
-  .stat-grid > *, .feature-grid > *, .portal:not([data-path^="/admin"]) .y-link-tile,
-  .portal .workspace-page .y-panel {
-    animation: content-in .3s var(--ease-out) backwards;
+  .search-result, .feedback, .domain-detail, .docs-body, .stat-grid[aria-busy="false"] strong,
+  .portal[data-path^="/announcements/"] article, .view-empty, .account-card {
+    animation: section-in .21s var(--ease-out) backwards;
   }
-  :is(.stat-grid,.feature-grid) > :nth-child(2) { animation-delay: 45ms; }
-  :is(.stat-grid,.feature-grid) > :nth-child(3) { animation-delay: 90ms; }
-  .recent-domains { animation-delay: .1s; }
-  .admin-content { animation: admin-enter .18s var(--ease-out); }
-  @keyframes admin-enter {
-    from { opacity: .91; translate: 0 4px; }
+  @keyframes section-in {
+    from { opacity: .7; translate: 0 5px; }
     to { opacity: 1; translate: none; }
   }
-  .portal:not([data-path^="/admin"]) .y-table tbody, .record-table tbody { animation: reveal .2s ease-out; }
-  .view-loader, .loading-shell { animation: reveal .16s ease-out .1s backwards; }
+  .stat-grid > :nth-child(2) strong { animation-delay: 20ms; }
+  .stat-grid > :nth-child(3) strong { animation-delay: 40ms; }
+  .view-loader { animation: reveal .14s ease-out .2s backwards; }
+  .loading-shell { animation: reveal .16s ease-out .1s backwards; }
   .portal .modal-box { transition: opacity .15s, transform .24s var(--ease-out); }
   .portal .dropdown:focus-within > .dropdown-content { animation: settle .18s var(--ease-out); transform-origin: top; }
   .recent-domain svg, .recent-domain strong, .domain-symbol, .section-heading svg,

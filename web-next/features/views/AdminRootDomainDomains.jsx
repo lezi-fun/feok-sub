@@ -5,7 +5,7 @@ import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
 import { Fragment, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, useRoute, useI18n, useToast } from '@/features/hooks'

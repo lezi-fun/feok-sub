@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { useRouter } from 'next/navigation'
 import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, Plus } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
@@ -73,21 +73,25 @@ export function Dashboard() {
         <p className="muted">{t('查看域名配额和最近登记的域名。', 'Review your domain quota and recent registrations.')}</p></div>
       <Link className="button button-primary" href="/"><Plus size={17} aria-hidden />{t('查找新域名', 'Find a domain')}</Link>
     </div>
-    {loading && <p role="status">{t('正在加载域名。', 'Loading domains.')}</p>}
     {error ? <LoadError error={error} retry={reload} /> : null}
-    {data && <div className="stat-grid">
-      <div className="panel stat"><span><Globe2 size={16} aria-hidden />{t('我的域名', 'My domains')}</span><strong>{domains.length} <small>/ {session?.user?.domain_quota ?? '—'}</small></strong></div>
-      <div className="panel stat"><span><Activity size={16} aria-hidden />{t('正常域名', 'Active domains')}</span><strong>{domains.filter(domain => domain.status === 'active').length}</strong></div>
-      <div className="panel stat"><span><Gauge size={16} aria-hidden />{t('配额剩余', 'Available slots')}</span><strong>{session?.user ? Math.max(0, session.user.domain_quota - domains.length) : '—'}</strong></div>
+    {(loading || data) && <div className="stat-grid" aria-busy={loading}>
+      <div className="panel stat"><span><Globe2 size={16} aria-hidden />{t('我的域名', 'My domains')}</span><strong>{data && <>{domains.length} <small>/ {session?.user?.domain_quota ?? '—'}</small></>}</strong></div>
+      <div className="panel stat"><span><Activity size={16} aria-hidden />{t('正常域名', 'Active domains')}</span><strong>{data && domains.filter(domain => domain.status === 'active').length}</strong></div>
+      <div className="panel stat"><span><Gauge size={16} aria-hidden />{t('配额剩余', 'Available slots')}</span><strong>{data && (session?.user ? Math.max(0, session.user.domain_quota - domains.length) : '—')}</strong></div>
     </div>}
-    {data && (domains.length ? <section className="panel stack recent-domains">
-      <div className="section-heading"><h2>{t('最近的域名', 'Recent domains')}</h2><Link href="/domains">{t('查看全部', 'View all')} <ArrowUpRight size={14} aria-hidden /></Link></div>
+    {(loading || domains.length > 0) && <section className="panel stack recent-domains">
+      <div className="section-heading">
+        <h2>{t('最近的域名', 'Recent domains')}</h2>
+        <Link href="/domains">{t('查看全部', 'View all')} <ArrowUpRight size={14} aria-hidden /></Link>
+      </div>
+      {loading && <div className="pending-rows" role="status" aria-label={t('正在加载域名', 'Loading domains')} />}
       {domains.slice(0, 5).map(domain => <Link className="recent-domain" key={domain.id} href={'/domains?d=' + domain.id}>
         <span className="domain-symbol"><Globe2 size={18} aria-hidden /></span>
         <strong className="mono break-word">{domain.full_domain}</strong>
         {isLifetime(domain) && <LifetimeLabel />}<DomainState status={domain.status} />
         <ChevronRight size={16} className="muted" aria-hidden />
       </Link>)}
-    </section> : <EmptyDomains />)}
+    </section>}
+    {data && !domains.length && <EmptyDomains />}
   </Workspace>
 }

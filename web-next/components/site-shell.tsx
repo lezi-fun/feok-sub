@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { flushSync } from 'react-dom'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -164,6 +164,29 @@ function DesktopSidebar() {
 
   const adminMenu = session?.user?.is_admin && (path === '/admin' || path.startsWith('/admin/'))
   const nav = useMenuScroll(session ? (adminMenu ? 'feok:admin-menu' : 'feok:site-menu') : null)
+
+  // A single marker moves inside the scroll container without moving its links.
+  useLayoutEffect(() => {
+    const menu = nav.current
+    if (!menu) return
+    const link = menu.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!link) {
+      delete menu.dataset.marker
+      return
+    }
+    const place = () => {
+      const { offsetHeight, offsetTop } = link
+      if (!offsetHeight) return
+      menu.style.setProperty('--active-y', offsetTop + 'px')
+      menu.style.setProperty('--active-height', offsetHeight + 'px')
+      menu.dataset.marker = ''
+    }
+    place()
+    const resize = new ResizeObserver(place)
+    resize.observe(menu)
+    resize.observe(link)
+    return () => resize.disconnect()
+  }, [nav, path, session, compact])
 
   return <aside className="desktop-sidebar" data-compact={compact} aria-label={t('侧栏', 'Sidebar')}>
     <div className="sidebar-top">

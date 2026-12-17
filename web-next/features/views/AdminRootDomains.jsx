@@ -2,7 +2,7 @@
 
 import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, useMount, toNumber, useI18n, useCurrency, useToast, Message } from '@/features/hooks'

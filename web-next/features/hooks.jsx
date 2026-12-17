@@ -1,7 +1,7 @@
 'use client'
 
-import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react'
-import { useParams, usePathname, useRouter as useNextRouter, useSearchParams } from 'next/navigation'
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useParams, usePathname, useSearchParams } from 'next/navigation'
 import { observable, configure } from 'mobx'
 import { useUi } from '@/components/providers'
 import { readMessage } from './locales'
@@ -22,12 +22,14 @@ export function derived(read) {
   return { get value() { return read() } }
 }
 
+// Kick off page requests during the commit. React can defer passive effects
+// until the view transition has finished, leaving the loader up for its duration.
 export function useMount(start) {
-  useEffect(() => { void start() }, [])
+  useLayoutEffect(() => { void start() }, [])
 }
 
 export function useUnmount(cleanup) {
-  useEffect(() => cleanup, [])
+  useLayoutEffect(() => cleanup, [])
 }
 
 export function useWatch(source, callback, { immediate = false } = {}) {
@@ -61,17 +63,7 @@ export function useRoute() {
   return { path, params, query, hash: typeof window === 'undefined' ? '' : window.location.hash }
 }
 
-export function useRouter() {
-  const router = useNextRouter()
-  const pathname = usePathname()
-  return {
-    push: router.push,
-    back: router.back,
-    replace: target => typeof target === 'string'
-      ? router.replace(target)
-      : router.replace(pathname + '?' + new URLSearchParams(target.query), { scroll: false }),
-  }
-}
+export { useRouter } from 'next/navigation'
 
 function format(message, params) {
   const count = typeof params === 'number' ? params : params?.count ?? params?.n

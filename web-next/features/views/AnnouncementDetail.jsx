@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, useMount, useRoute, useRouter, useI18n, Dynamic } from '@/features/hooks'

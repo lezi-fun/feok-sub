@@ -1,7 +1,7 @@
 'use client'
 
 import { ChoiceSelect } from '@/components/choice-select'
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import { useBox, derived, useMount, useRoute, useI18n, Message } from '@/features/hooks'

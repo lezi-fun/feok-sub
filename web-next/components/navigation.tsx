@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/route-link'
 import { usePathname } from 'next/navigation'
 import {
   Activity, ArrowLeft, ArrowUpRight, BadgePercent, BookOpen, ChevronRight, Clock, FileText, Flag, Gauge, Gift, Globe2, Handshake, Heart, HeartHandshake, Home,

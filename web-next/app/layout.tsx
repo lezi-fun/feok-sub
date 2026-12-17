@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { RouteViewport } from '@/components/route-viewport'
+import RouteLoading from '@/components/route-loading'
 import { Providers } from '@/components/providers'
 import { Footer, SiteNavigation } from '@/components/site-shell'
 import '../features/system.css'
@@ -47,7 +49,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <SiteNavigation />
           <div className="site-content">
-            <main id="main-content">{children}</main>
+            {/* One persistent boundary keeps the previous page visible while the next route streams. */}
+            <Suspense fallback={<RouteLoading />}>
+              <RouteViewport>{children}</RouteViewport>
+            </Suspense>
             <Footer />
           </div>
         </Providers>
