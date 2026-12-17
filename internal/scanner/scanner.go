@@ -717,9 +717,12 @@ func (s *Scanner) ScanDomain(ctx context.Context, domain *models.Domain) error {
 		}
 	}
 
-	// VirusTotal 检查
+	// VirusTotal 检查：免费配额 500/天且限速 4 次/分钟，每域名每天最多查一次，
+	// 其余健康检查保持每小时。未到期的域名保留上次 VT 状态。
 	var virusTotalStatus string
-	if vtScan := s.checkVirusTotal(domain.FullDomain); vtScan != nil {
+	if !s.vtDue(domain.ID) {
+		virusTotalStatus = "keep"
+	} else if vtScan := s.checkVirusTotal(domain.FullDomain); vtScan != nil {
 		vtScan.DomainID = domain.ID
 		vtScan.ScannedAt = timeutil.Now()
 		s.db.Create(vtScan)
@@ -968,6 +971,34 @@ func (s *Scanner) checkGoogleSafeBrowsing(domain string) *models.DomainScan {
 	}
 
 	return scan
+}
+
+// vtScanInterval 是同一域名两次 VirusTotal 检查的最小间隔。
+const vtScanInterval = 24 * time.Hour
+
+// vtScanDue 判断距上次 VT 检查是否已满一个间隔。
+// quota_exceeded 没有真正调用 API，不算一次检查，配额恢复后应立即重试。
+func vtScanDue(lastScannedAt *time.Time, lastStatus string, now time.Time) bool {
+	if lastScannedAt == nil || lastStatus == "quota_exceeded" {
+		return true
+	}
+	return !now.Before(lastScannedAt.Add(vtScanInterval))
+}
+
+// vtDue 查询该域名最近一次 VT 扫描记录，判断本次是否到期。
+func (s *Scanner) vtDue(domainID uint) bool {
+	var last models.DomainScan
+	err := s.db.Where("domain_id = ? AND scan_type = ?", domainID, "virustotal").
+		Order("scanned_at DESC").First(&last).Error
+	if err == gorm.ErrRecordNotFound {
+		return true
+	}
+	if err != nil {
+		// 查询失败时宁可跳过，避免重复调用烧配额
+		fmt.Printf("[WARNING] Failed to query last VirusTotal scan for domain %d: %v\n", domainID, err)
+		return false
+	}
+	return vtScanDue(&last.ScannedAt, last.Status, timeutil.Now())
 }
 
 // checkVirusTotal 通过 VirusTotal API 检查域名安全性
