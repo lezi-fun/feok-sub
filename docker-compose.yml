@@ -208,7 +208,7 @@ services:
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USER: ${MAIL_USER:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-noreply@feok.uk}
+      MAIL_FROM: ${MAIL_FROM:-noreply@lezi.chat}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@lezi.chat}
 
       # OAuth 配置
