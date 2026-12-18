@@ -92,12 +92,13 @@ type DNSConfig struct {
 	DefaultNS1 string
 	DefaultNS2 string
 	DefaultNS3 string
+	DefaultNS4 string
 }
 
 // DefaultNameservers returns the configured default nameservers (non-empty).
 func (d DNSConfig) DefaultNameservers() []string {
 	var out []string
-	for _, ns := range []string{d.DefaultNS1, d.DefaultNS2, d.DefaultNS3} {
+	for _, ns := range []string{d.DefaultNS1, d.DefaultNS2, d.DefaultNS3, d.DefaultNS4} {
 		if ns != "" {
 			out = append(out, ns)
 		}
@@ -212,6 +213,7 @@ func Load() (*Config, error) {
 			DefaultNS1: viper.GetString("DEFAULT_NS1"),
 			DefaultNS2: viper.GetString("DEFAULT_NS2"),
 			DefaultNS3: viper.GetString("DEFAULT_NS3"),
+			DefaultNS4: viper.GetString("DEFAULT_NS4"),
 		},
 
 		OAuth: OAuthConfig{
@@ -270,6 +272,7 @@ func setDefaults() {
 	viper.SetDefault("DEFAULT_NS1", "alpha.feok.uk")
 	viper.SetDefault("DEFAULT_NS2", "bravo.feok.uk")
 	viper.SetDefault("DEFAULT_NS3", "charlie.feok.uk")
+	viper.SetDefault("DEFAULT_NS4", "delta.feok.uk")
 
 	viper.SetDefault("FOSSBILLING_ENABLED", false)
 	viper.SetDefault("CYBERPANEL_ENCRYPTION_KEY", "change-this-secret-key-32-chars!")
