@@ -30,7 +30,6 @@
   "error.invalid_parameter": "参数无效",
   "error.root_domain_not_found": "根域名不存在",
   "error.root_domain_inactive": "根域名未启用",
-  
   "success.user_created": "用户创建成功",
   "success.login": "登录成功",
   "success.logout": "退出成功",
@@ -56,7 +55,6 @@
   "success.root_domain_updated": "根域名更新成功",
   "success.root_domain_deleted": "根域名删除成功",
   "success.invitation_reward_granted": "邀请奖励已发放",
-  
   "validation.required": "此字段为必填项",
   "validation.email_invalid": "邮箱格式无效",
   "validation.password_too_short": "密码长度不能少于6个字符",
@@ -110,5 +108,7 @@
   "sponsor.usdt_invalid": "请输入以 T 开头的有效 USDT (TRC20) 地址",
   "sponsor.github_url_invalid": "请输入 https://github.com/... 格式的链接",
   "sponsor.deleted": "赞助商已删除",
-  "sponsor.settings_saved": "赞助设置已保存"
+  "sponsor.settings_saved": "赞助设置已保存",
+  "auth.register_rate_limited": "注册请求过于频繁，请稍后再试。",
+  "auth.account_disabled": "该账户已被停用，请联系支持。"
 }

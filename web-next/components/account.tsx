@@ -55,10 +55,70 @@ export function Login({ next, register, oauthError }: {
   next?: string
   register?: boolean
 }) {
-  const { t, session, siteName } = useUi()
+  const { t, session, siteName, signIn } = useUi()
   const router = useRouter()
   const returnTo = localReturnPath(next)
   const [opening, setOpening] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [unverifiedToken, setUnverifiedToken] = useState('')
+
+  async function submitEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email')).trim()
+    const password = String(form.get('password'))
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      if (register) {
+        if (password !== String(form.get('confirmation'))) {
+          setError(t('两次输入的密码不一致。', 'The two passwords differ.'))
+          return
+        }
+        const result = await api<{ email_verification_sent?: boolean }>('/auth/register', {
+          method: 'POST',
+          body: { username: String(form.get('username')).trim(), email, password },
+        })
+        setNotice(result.email_verification_sent
+          ? t('注册成功，验证邮件已发送，请查收邮箱完成验证后登录。', 'Registered. Check your inbox to verify your email, then sign in.')
+          : t('注册成功，但验证邮件发送失败，请登录后重新发送。', 'Registered, but the verification email failed to send. Sign in to resend it.'))
+      } else {
+        const result = await api<{ token: string; user: { email_verified: boolean } }>('/auth/login', {
+          method: 'POST',
+          body: { email, password },
+        })
+        if (!result.user.email_verified) {
+          setUnverifiedToken(result.token)
+          setNotice(t('邮箱尚未验证。验证前可以登录，但领取域名前需要先验证。', 'Your email is not verified yet. You can sign in, but verify before claiming a domain.'))
+          return
+        }
+        await signIn(result.token)
+        router.replace(returnTo)
+      }
+    } catch (failure) {
+      setError(errorText(failure, t('暂时无法完成。请重试。', 'Could not complete the request. Try again.')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resendAndContinue() {
+    if (busy || !unverifiedToken) return
+    setBusy(true)
+    setError('')
+    try {
+      await api('/user/resend-verification', { method: 'POST', token: unverifiedToken }).catch(() => undefined)
+      await signIn(unverifiedToken)
+      router.replace(returnTo)
+    } catch (failure) {
+      setError(errorText(failure, t('暂时无法完成。请重试。', 'Could not complete the request. Try again.')))
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     const reset = () => setOpening(false)
@@ -91,6 +151,23 @@ export function Login({ next, register, oauthError }: {
       }}>
       {t('使用 NodeLoc 继续', 'Continue with NodeLoc')} <ArrowRight size={17} aria-hidden />
     </a>
+    <p className="fine-print">{t('或使用邮箱', 'Or use email')}</p>
+    {notice && <p role="status" className="feedback positive">{notice}</p>}
+    {unverifiedToken
+      ? <button type="button" className="button button-primary full-width" disabled={busy} onClick={resendAndContinue}>
+          {busy ? t('提交中', 'Submitting') : t('重新发送验证邮件并继续', 'Resend verification email and continue')}
+        </button>
+      : <form onSubmit={submitEmail} className="form-stack">
+          {register && <label>{t('用户名', 'Username')}<input name="username" minLength={3} maxLength={50} autoComplete="username" required /></label>}
+          <label>{t('电子邮件', 'Email')}<input name="email" type="email" autoComplete="email" required /></label>
+          <label>{t('密码', 'Password')}<input name="password" type="password" minLength={6} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+          {register && <label>{t('确认密码', 'Confirm password')}<input name="confirmation" type="password" minLength={6} autoComplete="new-password" required /></label>}
+          {error && <p role="alert" className="feedback error">{error}</p>}
+          <button type="submit" className="button button-primary" disabled={busy}>
+            {busy ? t('提交中', 'Submitting') : register ? t('使用邮箱注册', 'Register with email') : t('使用邮箱登录', 'Sign in with email')}
+          </button>
+        </form>}
+    {!register && <Link href="/forgot-password">{t('忘记密码？', 'Forgot password?')}</Link>}
     {register ? <Link href={'/login?next=' + encodeURIComponent(returnTo)}>{t('已有账户？登录', 'Already have an account? Sign in')}</Link>
       : <Link href={'/register?next=' + encodeURIComponent(returnTo)}>{t('创建账户', 'Create an account')}</Link>}
     <p className="fine-print"><Link href="/acceptable-use">{t('使用规则', 'Acceptable use policy')}</Link></p>

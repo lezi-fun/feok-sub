@@ -33,6 +33,13 @@ const (
 	forgotPasswordEmailLimit = 3
 	forgotPasswordWindow     = time.Hour
 
+	loginIPLimit    = 30
+	loginEmailLimit = 10
+	loginWindow     = 15 * time.Minute
+
+	registerIPLimit = 10
+	registerWindow  = time.Hour
+
 	resendVerificationCooldown    = 60 * time.Second
 	resendVerificationHourlyLimit = 5
 	resendVerificationWindow      = time.Hour
@@ -174,6 +181,85 @@ func (h *UserHandler) allowForgotPassword(ctx context.Context, ip, email string)
 		return true
 	}
 	return perIP <= forgotPasswordIPLimit && perEmail <= forgotPasswordEmailLimit
+}
+
+// allowAuthAttempt is the shared fixed-window limiter for login/register.
+// It fails open when Redis is unavailable, matching allowForgotPassword.
+func (h *UserHandler) allowAuthAttempt(ctx context.Context, scope, ip, identity string, ipLimit, identityLimit int, window time.Duration) bool {
+	if h.rdb == nil {
+		return true
+	}
+	rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	perIP, err := incrRateWindow(rctx, h.rdb, scope+":rate:ip:"+ip, window)
+	if err != nil {
+		logger.Warnf("%s rate limit: redis unavailable, allowing request: %v", scope, err)
+		return true
+	}
+	if perIP > int64(ipLimit) {
+		return false
+	}
+	if identity == "" || identityLimit <= 0 {
+		return true
+	}
+	perIdentity, err := incrRateWindow(rctx, h.rdb, scope+":rate:id:"+hashEmailToken(identity), window)
+	if err != nil {
+		logger.Warnf("%s rate limit: redis unavailable, allowing request: %v", scope, err)
+		return true
+	}
+	return perIdentity <= int64(identityLimit)
+}
+
+// Login 邮箱+密码登录（与 NodeLoc OAuth 并存）。
+// Unverified accounts may sign in; claiming domains still requires a
+// verified email (requireVerifiedEmail), and the UI offers resending.
+func (h *UserHandler) Login(c *gin.Context) {
+	var req struct {
+		Email    string `json:"email" binding:"required"`
+		Password string `json:"password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": tr(c, "error.validation", "Validation failed")})
+		return
+	}
+	email := normalizeEmail(req.Email)
+	if !h.allowAuthAttempt(c.Request.Context(), "login", reporterIP(c), email, loginIPLimit, loginEmailLimit, loginWindow) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": tr(c, "auth.login_rate_limited", "Too many sign-in attempts. Please try again later.")})
+		return
+	}
+
+	invalid := func() {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": tr(c, "error.invalid_credentials", "Invalid email or password")})
+	}
+	var user models.User
+	if err := h.db.Where("LOWER(email) = ?", email).First(&user).Error; err != nil {
+		// Spend comparable time so unknown emails are not trivially enumerable.
+		_ = bcrypt.CompareHashAndPassword([]byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"), []byte(req.Password))
+		invalid()
+		return
+	}
+	if user.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
+		invalid()
+		return
+	}
+	if user.Status == "banned" || user.Status == "frozen" {
+		c.JSON(http.StatusForbidden, gin.H{"error": tr(c, "auth.account_disabled", "This account is disabled. Contact support.")})
+		return
+	}
+
+	now := timeutil.Now()
+	ip := reporterIP(c)
+	h.db.Model(&user).Updates(map[string]interface{}{"last_login_at": now, "last_login_ip": ip})
+	user.LastLoginAt = &now
+	user.LastLoginIP = &ip
+
+	token, err := generateToken(&user, h.cfg)
+	if err != nil {
+		logger.Errorf("login: token generation failed for user %d: %v", user.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": tr(c, "error.internal_server", "Internal server error")})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"token": token, "user": user.ToResponse()})
 }
 
 func (h *UserHandler) sendVerificationEmail(user *models.User, locale string) error {

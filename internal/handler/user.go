@@ -45,6 +45,16 @@ func (h *UserHandler) Register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": middleware.T(c, "error.validation")})
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
+	req.Username = normalizeEmail(req.Username)
+	if len(req.Password) > passwordMaxBytes {
+		c.JSON(http.StatusBadRequest, gin.H{"error": middleware.T(c, "error.validation")})
+		return
+	}
+	if !h.allowAuthAttempt(c.Request.Context(), "register", reporterIP(c), req.Email, registerIPLimit, 3, registerWindow) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": tr(c, "auth.register_rate_limited", "Too many registration attempts. Please try again later.")})
+		return
+	}
 
 	// 检查用户名是否已存在
 	var existingUser models.User

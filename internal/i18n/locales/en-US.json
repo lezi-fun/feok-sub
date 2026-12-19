@@ -30,7 +30,6 @@
   "error.invalid_parameter": "Invalid parameter",
   "error.root_domain_not_found": "Root domain not found",
   "error.root_domain_inactive": "Root domain is inactive",
-  
   "success.user_created": "User created successfully",
   "success.login": "Login successful",
   "success.logout": "Logout successful",
@@ -56,7 +55,6 @@
   "success.root_domain_updated": "Root domain updated successfully",
   "success.root_domain_deleted": "Root domain deleted successfully",
   "success.invitation_reward_granted": "Invitation reward granted",
-  
   "validation.required": "This field is required",
   "validation.email_invalid": "Invalid email format",
   "validation.password_too_short": "Password must be at least 6 characters",
@@ -94,7 +92,7 @@
   "error.email_not_verified": "Verify your email address before claiming a domain.",
   "auth.reset_link_sent": "If an account exists for that email, we sent a reset link.",
   "auth.forgot_password_rate_limited": "Too many password reset requests. Please try again later.",
-  "auth.login_rate_limited": "Too many login attempts. Please try again later.",
+  "auth.login_rate_limited": "Too many sign-in attempts. Please try again later.",
   "auth.invalid_token": "This link is invalid or has expired. Please request a new one.",
   "auth.password_reset_success": "Your password has been reset. You can now sign in.",
   "auth.email_verified": "Your email address has been verified.",
@@ -110,5 +108,7 @@
   "sponsor.usdt_invalid": "Enter a valid USDT (TRC20) address starting with T",
   "sponsor.github_url_invalid": "Enter an https://github.com/... URL",
   "sponsor.deleted": "Sponsor deleted",
-  "sponsor.settings_saved": "Sponsor settings saved"
+  "sponsor.settings_saved": "Sponsor settings saved",
+  "auth.register_rate_limited": "Too many registration attempts. Please try again later.",
+  "auth.account_disabled": "This account is disabled. Contact support."
 }

@@ -119,6 +119,7 @@ func Setup(db *gorm.DB, rdb *redis.Client, cfg *config.Config) *gin.Engine {
 		auth := api.Group("/auth")
 		{
 			auth.POST("/register", userHandler.Register)
+			auth.POST("/login", userHandler.Login)
 			auth.POST("/forgot-password", userHandler.ForgotPassword)
 			auth.POST("/reset-password", userHandler.ResetPassword)
 			auth.POST("/verify-email", userHandler.VerifyEmail)

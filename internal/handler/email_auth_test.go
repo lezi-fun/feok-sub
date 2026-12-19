@@ -147,6 +147,7 @@ func newUserRouter(h *UserHandler, userID uint) *gin.Engine {
 	r := gin.New()
 	r.Use(middleware.I18nMiddleware())
 	r.POST("/api/auth/register", h.Register)
+	r.POST("/api/auth/login", h.Login)
 	r.POST("/api/auth/forgot-password", h.ForgotPassword)
 	r.POST("/api/auth/reset-password", h.ResetPassword)
 	r.POST("/api/auth/verify-email", h.VerifyEmail)
@@ -507,5 +508,54 @@ func TestAbuseReportAlertsActiveAdmins(t *testing.T) {
 	}
 	if strings.Contains(sent[0].HTML, "<b>fake") || !strings.Contains(sent[0].HTML, "https://feok.uk/admin/abuse-reports") || !strings.Contains(sent[0].Text, "r@example.com") {
 		t.Fatal("alert HTML is not escaped or is missing the admin link / reporter email")
+	}
+}
+
+func TestEmailRegisterAndLogin(t *testing.T) {
+	db := newTestDB(t)
+	mailer, fake := syncMailer()
+	cfg := testConfig()
+	cfg.JWT.Secret = "test-secret"
+	cfg.JWT.ExpiresIn = 24
+	h := NewUserHandler(db, nil, cfg, mailer)
+	r := newUserRouter(h, 0)
+
+	code, body := doJSON(r, http.MethodPost, "/api/auth/register", map[string]string{
+		"username": "MailUser", "email": "Mail@Example.com", "password": "secret123",
+	})
+	if code != http.StatusOK || body["email_verification_sent"] != true {
+		t.Fatalf("register: code=%d body=%v", code, body)
+	}
+	if len(fake.all()) != 1 {
+		t.Fatalf("verification mails = %d, want 1", len(fake.all()))
+	}
+	var user models.User
+	if err := db.First(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	if user.Email != "mail@example.com" || user.DomainQuota != 5 || user.EmailVerified {
+		t.Fatalf("user = %+v", user)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte("secret123")) != nil {
+		t.Fatal("password not bcrypt-hashed")
+	}
+
+	code, _ = doJSON(r, http.MethodPost, "/api/auth/login", map[string]string{
+		"email": "mail@example.com", "password": "wrong-password",
+	})
+	if code != http.StatusUnauthorized {
+		t.Fatalf("wrong password login code = %d", code)
+	}
+	code, body = doJSON(r, http.MethodPost, "/api/auth/login", map[string]string{
+		"email": "MAIL@example.com", "password": "secret123",
+	})
+	if code != http.StatusOK || body["token"] == nil || body["token"] == "" {
+		t.Fatalf("login: code=%d body=%v", code, body)
+	}
+	code, _ = doJSON(r, http.MethodPost, "/api/auth/login", map[string]string{
+		"email": "nobody@example.com", "password": "secret123",
+	})
+	if code != http.StatusUnauthorized {
+		t.Fatalf("unknown email login code = %d", code)
 	}
 }
