@@ -35,9 +35,12 @@ const (
 	partnerAPIEnabledKey   = "partner_api_enabled"
 	partnerServiceUsername = "partner-lezidomains"
 	partnerServiceEmail    = "partner-lezidomains@service.feok.uk"
-	// 专用服务账号域名配额：数量上近乎不限，真正的约束是合作方侧结算；
-	// 仍走现有配额判定，管理员可在用户管理里调整。
-	partnerServiceQuota = 10000
+	// 专用服务账号域名配额：-1 为无限哨兵（合作方配额不限量，
+	// 真正的约束是合作方侧结算）。
+	partnerServiceQuota = -1
+	// points 字段对合作方回的大数（配合 unlimited=true），避免对方
+	// 按 points>=cost 判定不足。
+	partnerUnlimitedPoints = 999999999
 )
 
 type PartnerAPIHandler struct {
@@ -154,11 +157,21 @@ func rootPrice(rd *models.RootDomain) float64 {
 // quotaRemaining 服务账号剩余配额（活跃域名数计）。
 func (h *PartnerAPIHandler) quotaRemaining(user *models.User) (used int64, remaining int) {
 	h.db.Model(&models.Domain{}).Where("user_id = ? AND status = ?", user.ID, "active").Count(&used)
+	if user.DomainQuota < 0 {
+		return used, -1
+	}
 	remaining = user.DomainQuota - int(used)
 	if remaining < 0 {
 		remaining = 0
 	}
 	return used, remaining
+}
+
+func partnerPoints(remaining int) int {
+	if remaining < 0 {
+		return partnerUnlimitedPoints
+	}
+	return remaining
 }
 
 // Roots GET /api/partner/v1/roots
@@ -226,13 +239,14 @@ func (h *PartnerAPIHandler) Check(c *gin.Context) {
 		"pool":            "normal",
 		"poolLabel":       "普通积分",
 		// 本站无积分池：points 回剩余配额，enough 表示配额是否够注册一个。
-		"points":         remaining,
+		"points":         partnerPoints(remaining),
+		"unlimited":      remaining < 0,
 		"pay":            price,
-		"enough":         remaining > 0,
+		"enough":         remaining != 0,
 		"nlOnly":         false,
 		"partnerHidden":  false,
 		"partnerManaged": false,
-		"partnerQuota":   gin.H{"quota": serviceUser.DomainQuota, "used": used, "remaining": remaining},
+		"partnerQuota":   gin.H{"quota": serviceUser.DomainQuota, "used": used, "remaining": remaining, "unlimited": remaining < 0},
 		"discount":       0,
 		"discountValid":  false,
 		"via":            "partner-api",
@@ -338,7 +352,7 @@ func (h *PartnerAPIHandler) Register(c *gin.Context) {
 			Count(&activeCount).Error; err != nil {
 			return err
 		}
-		if int(activeCount) >= txUser.DomainQuota {
+		if txUser.DomainQuota >= 0 && int(activeCount) >= txUser.DomainQuota {
 			return errQuotaExceeded
 		}
 		if hasSoftDeleted {
@@ -433,7 +447,8 @@ func (h *PartnerAPIHandler) Register(c *gin.Context) {
 		"short":          len(label) < 3,
 		"pool":           "normal",
 		"poolLabel":      "普通积分",
-		"points":         remaining,
+		"points":         partnerPoints(remaining),
+		"unlimited":      remaining < 0,
 		"partnerManaged": false,
 		"warnings":       warnings,
 	})
@@ -602,6 +617,10 @@ func (h *PartnerAPIHandler) SetNameservers(c *gin.Context) {
 func (h *PartnerAPIHandler) ensureServiceAccount() (*models.User, error) {
 	var user models.User
 	if err := h.db.Where("username = ?", partnerServiceUsername).First(&user).Error; err == nil {
+		if user.DomainQuota != partnerServiceQuota {
+			h.db.Model(&user).Update("domain_quota", partnerServiceQuota)
+			user.DomainQuota = partnerServiceQuota
+		}
 		return &user, nil
 	}
 	inviteCode, err := generateInviteCode()
@@ -668,7 +687,7 @@ func (h *PartnerAPIHandler) AdminStatus(c *gin.Context) {
 		resp["service_account"] = gin.H{
 			"id": serviceUser.ID, "username": serviceUser.Username,
 			"email": serviceUser.Email, "quota": serviceUser.DomainQuota,
-			"used": used, "remaining": remaining,
+			"used": used, "remaining": remaining, "unlimited": remaining < 0,
 		}
 	}
 	c.JSON(http.StatusOK, resp)
