@@ -8,6 +8,7 @@ interface SiteConfig {
   site_name?: string
   currency_symbol?: string
   payment_configured?: boolean
+  oauth?: { github?: boolean; google?: boolean; nodeloc?: boolean }
   fossbilling?: { enabled: boolean; url: string }
 }
 

@@ -121,15 +121,13 @@ func (h *OAuthHandler) GithubCallback(c *gin.Context) {
 		return
 	}
 
-	// 获取邮箱
-	email := githubUser.Email
-	if email == "" {
-		email, err = h.fetchGithubEmail(token.AccessToken)
-		if err != nil || email == "" {
-			c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=no_email", h.cfg.FrontendURL))
-			return
-		}
+	// 获取邮箱：只接受 GitHub 已验证邮箱，避免用未验证公开邮箱冒领账户
+	email, err := h.fetchGithubEmail(token.AccessToken)
+	if err != nil || email == "" {
+		c.Redirect(http.StatusFound, fmt.Sprintf("%s/login?error=no_email", h.cfg.FrontendURL))
+		return
 	}
+	email = normalizeEmail(email)
 
 	// 查找或创建用户 (GitHub 默认 normal 等级)
 	defaultLevel := "normal"

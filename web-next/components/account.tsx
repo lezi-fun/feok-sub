@@ -55,7 +55,7 @@ export function Login({ next, register, oauthError }: {
   next?: string
   register?: boolean
 }) {
-  const { t, session, siteName, signIn } = useUi()
+  const { t, session, siteName, signIn, config } = useUi()
   const router = useRouter()
   const returnTo = localReturnPath(next)
   const [opening, setOpening] = useState(false)
@@ -151,6 +151,10 @@ export function Login({ next, register, oauthError }: {
       }}>
       {t('使用 NodeLoc 继续', 'Continue with NodeLoc')} <ArrowRight size={17} aria-hidden />
     </a>
+    {config?.oauth?.github && <a className="button button-quiet full-width" href="/api/auth/github"
+      onClick={() => sessionStorage.setItem(oauthReturnKey, returnTo)}>
+      {t('使用 GitHub 继续', 'Continue with GitHub')}
+    </a>}
     <p className="fine-print">{t('或使用邮箱', 'Or use email')}</p>
     {notice && <p role="status" className="feedback positive">{notice}</p>}
     {unverifiedToken
