@@ -1463,7 +1463,10 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 	}
 
 	// 3. SSL 无效（网站在线）- 30天后 suspend, 90天后删除；证书恢复有效清零
-	if sslInvalid && !isDown {
+	// 注册 24 小时内宽限：证书签发/部署未完成时扫到默认 vhost 证书不启动倒计时，
+	// 避免新域名刚注册就被误报降级计时（摘要仍如实显示 invalid，快速复扫清零）。
+	sslGrace := now.Sub(domain.CreatedAt) < 24*time.Hour
+	if sslInvalid && !isDown && !sslGrace {
 		if domain.FirstSSLFailedAt == nil {
 			domain.FirstSSLFailedAt = &now
 			s.db.Save(&domain)
@@ -1663,9 +1666,29 @@ func (s *Scanner) resolveSuspended(domain *models.Domain) ([]string, error) {
 }
 
 // StartPeriodicScanning 启动定期扫描 (可选功能)
+// ScanSSLInvalidDomains 快速复扫 SSL 无效域名：证书刚部署好时摘要最长滞后
+// 一个整点扫描周期（1 小时），面板会误报降级。10 分钟复扫让恢复尽快清零。
+func (s *Scanner) ScanSSLInvalidDomains(ctx context.Context) {
+	var summaries []models.DomainScanSummary
+	if err := s.db.Where("ssl_status = ?", "invalid").Find(&summaries).Error; err != nil {
+		return
+	}
+	for _, sum := range summaries {
+		var domain models.Domain
+		if err := s.db.Where("id = ? AND status IN ?", sum.DomainID, []string{"active", "suspended"}).First(&domain).Error; err != nil {
+			continue
+		}
+		if err := s.ScanDomain(ctx, &domain); err != nil {
+			fmt.Printf("[ERROR] SSL fast rescan %s: %v\n", domain.FullDomain, err)
+		}
+	}
+}
+
 func (s *Scanner) StartPeriodicScanning(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	fastTicker := time.NewTicker(10 * time.Minute)
+	defer fastTicker.Stop()
 
 	// 立即执行一次
 	s.ScanAllDomains(ctx)
@@ -1678,6 +1701,8 @@ func (s *Scanner) StartPeriodicScanning(ctx context.Context, interval time.Durat
 		case <-ticker.C:
 			s.ScanAllDomains(ctx)
 			s.ScanAllPendingDomains(ctx)
+		case <-fastTicker.C:
+			s.ScanSSLInvalidDomains(ctx)
 		}
 	}
 }
