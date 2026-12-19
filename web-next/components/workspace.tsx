@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Activity, ArrowUpRight, ChevronRight, Gauge, Globe2, Plus } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { LifetimeLabel } from './lifetime-label'
+import { WorkspaceLoading } from './workspace-loading'
 import { errorText, isLifetime, type Domain } from '@/lib/api'
 import { useJson } from '@/lib/client'
 import { useUi } from './providers'
@@ -21,9 +22,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   }, [router, session?.signedIn])
 
   if (!session?.signedIn) {
-    return <div className="container workspace-page" role="status">
-      {session ? t('正在前往登录。', 'Opening sign-in.') : t('正在加载工作区。', 'Loading workspace.')}
-    </div>
+    return <WorkspaceLoading label={session ? t('正在前往登录', 'Opening sign-in') : t('正在加载工作区', 'Loading workspace')} />
   }
 
   return <div className="container workspace-page">

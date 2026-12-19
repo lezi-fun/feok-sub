@@ -35,10 +35,10 @@
   --danger: #96363a;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { width: 100%; max-width: 100%; }
-body { margin: 0; width: 100%; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; background: var(--bg); color: var(--ink); font: 400 15px/1.6 var(--geist), system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.6 var(--geist), system-ui, sans-serif; }
 main { flex: 1; min-width: 0; width: 100%; }
-.site-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.site-layout { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.site-content { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; container: site / inline-size; }
 .site-footer { width: 100%; }
 h1, h2, h3, p, ul, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.22; letter-spacing: -.035em; }
@@ -49,8 +49,7 @@ button { cursor: pointer; }
 button:disabled, input:disabled { cursor: default; opacity: .65; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 [hidden] { display: none !important; }
-/* Avoid min(100% - var()) width: WebKit can keep the old computed width
-   after an iPad window resize, leaving the page stuck at the narrow width. */
+/* The main column stretches, while text keeps a readable maximum width. */
 .container { width: 100%; max-width: calc(1112px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .mono { font-family: var(--geist-mono), ui-monospace, monospace; }
 .break-word { overflow-wrap: anywhere; }
@@ -138,7 +137,7 @@ button:disabled, input:disabled { cursor: default; opacity: .65; }
 .account-card > svg { box-sizing: content-box; padding: 13px; background: var(--raised); border-radius: 16px; justify-self: center; }
 .account-card h1 { overflow-wrap: anywhere; font-size: clamp(1.65rem, 4vw, 2.2rem); }
 
-@media (max-width: 925px) {
+@container site (max-width: 900px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 48px 36px; }
   .hero-visual { min-height: 285px; max-height: 365px; aspect-ratio: auto; }
   .hero-visual figcaption { padding-top: 50px; }
@@ -311,15 +310,17 @@ button:disabled, input:disabled { cursor: default; opacity: .65; }
   .admin-grid .y-link-tile:hover { transform: translateY(-2px); }
   .portal .modal-box { transition: opacity .18s, transform .22s; }
 }
-@media (max-width: 1179px) {
+@container site (max-width: 930px) {
   .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 1023px) {
+@container site (max-width: 810px) {
   .docs-frame { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .docs-index { display: none; }
   .docs-frame > aside { position: relative; top: auto; overflow: visible; max-height: none; gap: 12px; padding-right: 0; }
   .docs-fold { display: block; }
   .docs-fold summary { padding-block: 7px; color: var(--muted); }
+  .portal[data-path="/domains"] .domain-layout { flex-direction: column; align-items: stretch; }
+  .portal[data-path="/domains"] .domain-layout > aside { width: 100%; }
   .portal[data-path="/domains"] .y-page-wide aside { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
   .portal[data-path="/domains"] aside > div { min-width: 0; grid-column: 1 / -1; }
   .portal[data-path="/domains"] aside > a.btn { grid-area: 1 / 2; min-height: 36px; padding: 5px 10px; }
@@ -352,7 +353,7 @@ button:disabled, input:disabled { cursor: default; opacity: .65; }
 .order-filters { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 .order-filters .tabs { width: 100%; display: flex; }
 .order-filters .tab { flex: 1; min-width: max-content; padding-inline: 9px; }
-@media (max-width: 760px) {
+@container site (max-width: 760px) {
   .portal table[data-responsive="rows"], .portal table[data-responsive="rows"] tbody {
     display: block;
     min-width: 0;

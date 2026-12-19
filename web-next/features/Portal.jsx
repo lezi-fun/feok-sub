@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { observer } from 'mobx-react-lite'
 import { CircleCheck, CircleAlert, Info, X } from 'lucide-react'
 import { Workspace } from '@/components/workspace'
+import { WorkspaceLoading } from '@/components/workspace-loading'
 import { useUi } from '@/components/providers'
 import { ToastContext } from './hooks'
 import { useDocsPages } from './composables/useDocsPages'
@@ -55,7 +56,15 @@ function Frame({ kind, children }) {
     if (kind === 'admin' && session?.signedIn === false) router.replace('/login?next=' + encodeURIComponent(path + window.location.search))
   }, [kind, session?.signedIn, path, router])
 
-  if (!ready || (kind === 'admin' && !session?.signedIn)) return <YLoader label={t('正在加载', 'Loading')} />
+  if (kind === 'admin' && (!ready || !session?.signedIn)) {
+    return <WorkspaceLoading label={session?.signedIn === false
+      ? t('正在前往登录', 'Opening sign-in') : t('正在加载管理后台', 'Loading administration')} />
+  }
+  if (!ready) {
+    return kind === 'account'
+      ? <WorkspaceLoading label={t('正在加载工作区', 'Loading workspace')} />
+      : <YLoader label={t('正在加载', 'Loading')} />
+  }
   if (kind === 'admin' && !session?.user?.is_admin) return <div role="alert" className="container view-empty">
     {t('此页面需要管理员权限。', 'Administrator access required.')}
   </div>

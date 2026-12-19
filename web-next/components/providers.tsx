@@ -72,61 +72,15 @@ export function Providers({ children }: { children: ReactNode }) {
     }
 
     refresh()
+    window.dispatchEvent(new Event('feok:hydrated'))
     const onStorage = (event: StorageEvent) => { if (event.key === 'token') refresh() }
     window.addEventListener(sessionExpired, refresh)
     window.addEventListener('storage', onStorage)
 
-    // iPad Safari can keep the old layout width after a window resize
-    // (Stage Manager / split view), leaving the page stuck narrow with
-    // empty space on the right. Force a reflow on resize, and if the
-    // layout viewport still disagrees with the window, reload once.
-    const isIPad = /iPad/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-    let resizeTimer: ReturnType<typeof setTimeout> | undefined
-    const checkLayoutWidth = () => {
-      // Pinch zoom and the virtual keyboard can intentionally change the visual viewport.
-      if (!isIPad || (window.visualViewport?.scale ?? 1) !== 1 || window.location.pathname === '/auth/callback') return
-      const root = document.documentElement
-      root.style.width = '100%'
-      document.body.style.width = '100%'
-      void root.offsetWidth
-      const layoutWidth = Math.max(root.clientWidth, document.body.getBoundingClientRect().width)
-      const visualWidth = window.visualViewport?.width || window.innerWidth
-      // Body can report full width while the content column stays stuck
-      // narrow; check where the content actually ends.
-      const content = document.querySelector('.site-content')
-      const contentRight = content ? content.getBoundingClientRect().right : visualWidth
-      if (Math.abs(layoutWidth - visualWidth) > 2 || Math.abs(layoutWidth - window.innerWidth) > 2 ||
-        visualWidth - contentRight > 2) {
-        const last = Number(sessionStorage.getItem('feok-resize-reload') || 0)
-        if (Date.now() - last > 10000) {
-          sessionStorage.setItem('feok-resize-reload', String(Date.now()))
-          window.location.reload()
-        }
-      }
-    }
-    const onResize = () => {
-      clearTimeout(resizeTimer)
-      resizeTimer = setTimeout(checkLayoutWidth, 300)
-    }
-    window.addEventListener('resize', onResize)
-    window.addEventListener('orientationchange', onResize)
-    window.addEventListener('pageshow', onResize)
-    window.visualViewport?.addEventListener('resize', onResize)
-    // The stuck-narrow state can already exist on first paint (returning
-    // from split view without a resize event), so check on load too.
-    const loadChecks = [100, 600, 1500].map(ms => setTimeout(checkLayoutWidth, ms))
-
     return () => {
       controller?.abort()
-      clearTimeout(resizeTimer)
       window.removeEventListener(sessionExpired, refresh)
       window.removeEventListener('storage', onStorage)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('orientationchange', onResize)
-      window.removeEventListener('pageshow', onResize)
-      window.visualViewport?.removeEventListener('resize', onResize)
-      loadChecks.forEach(clearTimeout)
     }
   }, [])
 

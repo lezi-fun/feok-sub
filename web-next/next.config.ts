@@ -10,14 +10,16 @@ function origin(value: string) {
 }
 
 const api = origin(process.env.FEOK_API_ORIGIN || 'http://127.0.0.1:18000')
+const deploymentId = process.env.NEXT_DEPLOYMENT_ID || randomUUID().slice(0, 12)
 const noStore = [
   { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
   { key: 'CDN-Cache-Control', value: 'no-store' },
 ]
 const config: NextConfig = {
   output: 'standalone',
-  // A single version per build lets existing clients bypass pre-migration dashboard entries.
-  env: { NEXT_PUBLIC_FEOK_UI_VERSION: process.env.NEXT_DEPLOYMENT_ID || randomUUID().slice(0, 12) },
+  // Keep route responses and static asset requests on the same build.
+  deploymentId,
+  env: { NEXT_PUBLIC_FEOK_UI_VERSION: deploymentId },
   turbopack: { root: process.cwd() },
   poweredByHeader: false,
   devIndicators: false,

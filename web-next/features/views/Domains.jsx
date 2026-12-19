@@ -1195,7 +1195,7 @@ export default observer(function Domains(props) {
       <div>
         <div className="y-page-wide">
           {loading.value && !domains.value.length ? (
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-start" role="status" aria-label={t('uiDomains.loading')}>
+            <div className="domain-layout flex flex-col gap-8 lg:flex-row lg:items-start" role="status" aria-label={t('uiDomains.loading')}>
               <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
                 <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.03em] text-y-text">
                   {t('app2.domains.title')}
@@ -1216,7 +1216,7 @@ export default observer(function Domains(props) {
               </EmptyState>
             </section>
           ) : (
-            <main className="flex flex-col gap-8 lg:flex-row lg:items-start">
+            <main className="domain-layout flex flex-col gap-8 lg:flex-row lg:items-start">
               <aside inert={previewing} className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
                 <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.03em] text-y-text">
                   {t('app2.domains.title')}

@@ -217,3 +217,74 @@
   }
   html { scroll-behavior: auto; }
 }
+
+.workspace-start {
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(265px, 62svh, 490px);
+  padding-block: 28px;
+}
+.workspace-start-card {
+  display: grid;
+  justify-items: center;
+  gap: 19px;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%), var(--surface);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 8%);
+  text-align: center;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.workspace-start-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.workspace-start-mark img { border-radius: 11px; }
+.workspace-start-mark::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+}
+.workspace-start-track {
+  width: 92px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.workspace-start-track::before {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-start-card { animation: workspace-appear .28s var(--ease-out) both; }
+  .workspace-start-mark::after { animation: workspace-orbit 1.3s linear infinite; }
+  .workspace-start-track::before { animation: workspace-indeterminate 1.45s ease-in-out infinite; }
+  @keyframes workspace-appear {
+    from { opacity: .55; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes workspace-orbit { to { transform: rotate(1turn); } }
+  @keyframes workspace-indeterminate {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(240%); }
+  }
+}

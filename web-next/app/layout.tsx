@@ -3,6 +3,7 @@ import localFont from 'next/font/local'
 import { Suspense, type ReactNode } from 'react'
 import { RouteViewport } from '@/components/route-viewport'
 import RouteLoading from '@/components/route-loading'
+import { AdminBootHead, AdminBootStatus } from '@/components/admin-boot'
 import { Providers } from '@/components/providers'
 import { Footer, SiteNavigation } from '@/components/site-shell'
 import { ConfirmHost } from '@/features/confirm'
@@ -45,18 +46,22 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="zh-CN" data-theme="dark">
+    <html lang="zh-CN" data-theme="dark" suppressHydrationWarning>
+      <head><AdminBootHead /></head>
       <body className={`${geist.variable} ${mono.variable}`}>
+        <AdminBootStatus />
         <Providers>
-          <SiteNavigation />
-          <ConfirmHost />
-          <div className="site-content">
-            {/* One persistent boundary keeps the previous page visible while the next route streams. */}
-            <Suspense fallback={<RouteLoading />}>
-              <RouteViewport>{children}</RouteViewport>
-            </Suspense>
-            <Footer />
+          <div className="site-layout">
+            <SiteNavigation />
+            <div className="site-content">
+              {/* Keep the previous page visible while the next route streams. */}
+              <Suspense fallback={<RouteLoading />}>
+                <RouteViewport>{children}</RouteViewport>
+              </Suspense>
+              <Footer />
+            </div>
           </div>
+          <ConfirmHost />
         </Providers>
       </body>
     </html>
