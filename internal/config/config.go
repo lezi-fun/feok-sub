@@ -37,6 +37,7 @@ type Config struct {
 	Telegram    TelegramConfig
 	FOSSBilling FOSSBillingConfig
 	CyberPanel  CyberPanelConfig
+	Zerexa      ZerexaConfig
 }
 
 type DatabaseConfig struct {
@@ -126,6 +127,13 @@ type FOSSBillingConfig struct {
 	AdminAPIKey string
 }
 
+// ZerexaConfig 方向 A：feok 上架 Zerexa 后缀（fj.kg/awa.bz/ccp.tw）。
+type ZerexaConfig struct {
+	BaseURL   string
+	PartnerID string
+	APIKey    string
+}
+
 type CyberPanelConfig struct {
 	EncryptionKey string
 }
@@ -182,8 +190,8 @@ func Load() (*Config, error) {
 		},
 
 		PowerDNS: PowerDNSConfig{
-			APIURL: viper.GetString("POWERDNS_API_URL"),
-			APIKey: viper.GetString("POWERDNS_API_KEY"),
+			APIURL:      viper.GetString("POWERDNS_API_URL"),
+			APIKey:      viper.GetString("POWERDNS_API_KEY"),
 			TSIGKeyName: viper.GetString("POWERDNS_TSIG_KEY_NAME"),
 		},
 
@@ -238,6 +246,12 @@ func Load() (*Config, error) {
 
 		CyberPanel: CyberPanelConfig{
 			EncryptionKey: viper.GetString("CYBERPANEL_ENCRYPTION_KEY"),
+		},
+
+		Zerexa: ZerexaConfig{
+			BaseURL:   viper.GetString("ZEREXA_API_BASE"),
+			PartnerID: viper.GetString("ZEREXA_PARTNER_ID"),
+			APIKey:    viper.GetString("ZEREXA_PARTNER_KEY"),
 		},
 	}
 

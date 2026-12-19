@@ -133,6 +133,16 @@ func (h *DomainHandler) SearchDomain(c *gin.Context) {
 
 	available := err == gorm.ErrRecordNotFound
 
+	// 合作方后缀：本地无记录不等于可用，再查上游
+	if available && isZerexaRoot(&rootDomain) {
+		up, upErr := zerexaCheckAvailable(h.cfg, req.Subdomain, rootDomain.Domain)
+		if upErr != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream check failed", "available": false})
+			return
+		}
+		available = up
+	}
+
 	reserved := false
 
 	response := gin.H{
@@ -1127,6 +1137,19 @@ func (h *DomainHandler) ModifyNameservers(c *gin.Context) {
 		return
 	}
 	req.Nameservers = normalized
+
+	// 合作方后缀：先改上游委派，失败不落本地
+	if isZerexaRoot(domain.RootDomain) {
+		var owner models.User
+		if err := h.db.First(&owner, userID).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load user"})
+			return
+		}
+		if err := zerexaClient(h.cfg).UpdateNameservers(c.Request.Context(), owner.Email, domain.FullDomain, req.Nameservers); err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream nameserver update failed"})
+			return
+		}
+	}
 
 	// 更新域名的 nameservers（存储为 JSON）
 	nameserversJSON, err := json.Marshal(req.Nameservers)
@@ -2808,6 +2831,10 @@ func (h *DomainHandler) applyDomainNameservers(domain *models.Domain, nameserver
 	// 默认 NS：先确保 child zone 可提供权威应答，再发布父区委派。
 	if isDefault {
 		defaultNS := ensureCanonicalNS(h.cfg.DNS.DefaultNameservers())
+		// 合作方后缀父区不在我们手里：只建 child zone，委派由上游注册时写入
+		if isZerexaRoot(domain.RootDomain) {
+			return h.pdns.EnsureZone(subdomainFQDN, defaultNS)
+		}
 		if err := h.pdns.EnsureDelegatedZone(subdomainFQDN, rootDomain, defaultNS); err != nil {
 			return fmt.Errorf("create delegated zone for %s: %w", subdomainFQDN, err)
 		}
@@ -2815,6 +2842,14 @@ func (h *DomainHandler) applyDomainNameservers(domain *models.Domain, nameserver
 	}
 
 	// 使用自定义 NS
+	if isZerexaRoot(domain.RootDomain) {
+		// 委派已由上游 update 完成；本地只删 child zone
+		if err := h.pdns.DeleteZone(subdomainFQDN); err != nil &&
+			!strings.Contains(err.Error(), "not found") && !strings.Contains(err.Error(), "Could not find") {
+			return fmt.Errorf("delete local zone for %s: %w", subdomainFQDN, err)
+		}
+		return nil
+	}
 	// 1. 先移除本地 child zone 的旧 DS，避免自定义服务被旧信任链标记为 BOGUS。
 	if err := h.pdns.UnpublishDSFromParentZone(subdomainFQDN, rootDomain); err != nil {
 		return fmt.Errorf("remove old DS records for %s: %w", subdomainFQDN, err)

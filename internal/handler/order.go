@@ -182,6 +182,19 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	// 合作方后缀：下单前查上游可用性，避免付完款才发现被占
+	if isZerexaRoot(&rootDomain) {
+		up, upErr := zerexaCheckAvailable(h.cfg, req.Subdomain, rootDomain.Domain)
+		if upErr != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream check failed"})
+			return
+		}
+		if !up {
+			c.JSON(http.StatusConflict, gin.H{"error": "Domain already registered"})
+			return
+		}
+	}
+
 	// 检查子域名格式及黑名单
 	if isBlacklisted(h.db, req.Subdomain) {
 		c.JSON(http.StatusBadRequest, gin.H{

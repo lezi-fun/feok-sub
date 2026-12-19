@@ -239,8 +239,11 @@ func (s *Scanner) deleteAbuseRecordsForDomain(domain *models.Domain) error {
 
 	// Always remove DS and NS from the signed parent. A child zone is not a
 	// replacement for an explicit parent delegation.
-	if err := s.pdns.RemoveDelegation(rootDomain, subdomainFQDN); err != nil {
-		return fmt.Errorf("failed to remove delegation for abused domain: %w", err)
+	// 合作方后缀父区不在我们手里，跳过父区操作（上游删除另行处理）。
+	if domain.RootDomain.Provider != "zerexa" {
+		if err := s.pdns.RemoveDelegation(rootDomain, subdomainFQDN); err != nil {
+			return fmt.Errorf("failed to remove delegation for abused domain: %w", err)
+		}
 	}
 
 	// 清理 PowerDNS 中的 child zone
@@ -1513,6 +1516,10 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 func (s *Scanner) setResolutionSuspended(domain *models.Domain, suspended bool) {
 	if domain.RootDomain == nil {
 		fmt.Printf("[WARNING] Cannot update resolution for %s: root domain not loaded\n", domain.FullDomain)
+		return
+	}
+	if domain.RootDomain.Provider == "zerexa" {
+		fmt.Printf("[INFO] Skip resolution suspend for partner domain %s (parent zone upstream)\n", domain.FullDomain)
 		return
 	}
 	if err := s.pdns.SetDomainSuspended(domain.RootDomain.Domain, domain.FullDomain, suspended); err != nil {

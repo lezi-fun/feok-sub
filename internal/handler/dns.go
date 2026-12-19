@@ -622,7 +622,7 @@ func (h *DNSHandler) syncRecordSetToPowerDNS(record *models.DNSRecord, domain *m
 
 			// 使用默认 nameservers 创建 zone
 			defaultNS := h.cfg.DNS.DefaultNameservers()
-			if createErr := h.pdns.EnsureDelegatedZone(zoneDomain, domain.RootDomain.Domain, ensureCanonicalNS(defaultNS)); createErr != nil {
+			if createErr := ensureDomainZone(h.pdns, domain, ensureCanonicalNS(defaultNS)); createErr != nil {
 				// 检查是否是因为zone已经存在（并发创建的情况）
 				if !strings.Contains(createErr.Error(), "Conflict") && !strings.Contains(createErr.Error(), "already exists") {
 					syncErr := fmt.Sprintf("Failed to create zone: %v", createErr)
@@ -758,7 +758,7 @@ func (h *DNSHandler) deleteRecordFromPowerDNS(record *models.DNSRecord, domain *
 
 				// 创建 zone（使用默认 NS）
 				defaultNS := h.cfg.DNS.DefaultNameservers()
-				if createErr := h.pdns.EnsureDelegatedZone(zoneDomain, domain.RootDomain.Domain, ensureCanonicalNS(defaultNS)); createErr != nil {
+				if createErr := ensureDomainZone(h.pdns, domain, ensureCanonicalNS(defaultNS)); createErr != nil {
 					// 如果出现冲突错误，说明zone已被其他请求创建，这是正常的
 					if !strings.Contains(createErr.Error(), "Conflict") &&
 						!strings.Contains(createErr.Error(), "already exists") {
@@ -831,7 +831,7 @@ func (h *DNSHandler) SyncFromPowerDNS(c *gin.Context) {
 
 			// 使用默认 nameservers 创建 zone
 			defaultNS := h.cfg.DNS.DefaultNameservers()
-			if createErr := h.pdns.EnsureDelegatedZone(domain.FullDomain, domain.RootDomain.Domain, ensureCanonicalNS(defaultNS)); createErr != nil {
+			if createErr := ensureDomainZone(h.pdns, &domain, ensureCanonicalNS(defaultNS)); createErr != nil {
 				// 检查是否是因为zone已经存在（并发创建的情况）
 				if !strings.Contains(createErr.Error(), "Conflict") && !strings.Contains(createErr.Error(), "already exists") {
 					c.JSON(http.StatusInternalServerError, gin.H{

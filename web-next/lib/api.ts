@@ -17,6 +17,8 @@ export interface RootDomain {
   min_user_level?: string
   price_per_year?: number
   lifetime_price?: number
+  provider?: string
+  description?: string
 }
 
 export interface Domain {

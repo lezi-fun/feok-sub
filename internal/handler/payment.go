@@ -495,6 +495,11 @@ func (h *PaymentHandler) processSuccessfulPayment(
 				return fmt.Errorf("root domain not found: %w", err)
 			}
 
+			// 合作方后缀先在上游注册（幂等），失败回滚等回调重试
+			if err := zerexaRegisterUpstream(tx, h.cfg, order, &rd); err != nil {
+				return err
+			}
+
 			// 检查是否存在软删除记录（unique constraint 依然生效，需要恢复而非新建）
 			var softDeleted models.Domain
 			hasSoftDeleted := tx.Unscoped().Where("full_domain = ? AND deleted_at IS NOT NULL", order.FullDomain).First(&softDeleted).Error == nil
@@ -859,6 +864,16 @@ func (h *PaymentHandler) createDomainFromOrder(tx *gorm.DB, order *models.Order)
 		DNSSynced:             false,
 	}
 
+	// 合作方后缀先在上游注册（幂等）
+	{
+		var rd models.RootDomain
+		if err := tx.First(&rd, order.RootDomainID).Error; err == nil {
+			if err := zerexaRegisterUpstream(tx, h.cfg, order, &rd); err != nil {
+				return err
+			}
+		}
+	}
+
 	// 先检查是否存在软删除记录，存在则直接恢复（partial index 已保证软删除记录不占唯一约束）
 	var softDeleted models.Domain
 	if dbErr := tx.Unscoped().Where("full_domain = ? AND deleted_at IS NOT NULL", domain.FullDomain).First(&softDeleted).Error; dbErr == nil {
@@ -952,6 +967,15 @@ func (h *PaymentHandler) updateDomainNSRecordsInPowerDNS(domain *models.Domain, 
 	// 默认 NS 使用独立 child zone；PowerDNS 不会自动创建父区委派。
 	if isDefault {
 		defaultNS := ensureCanonicalNS(h.cfg.DNS.DefaultNameservers())
+		if isZerexaRoot(domain.RootDomain) {
+			if err := h.pdns.EnsureZone(subdomainFQDN, defaultNS); err != nil {
+				fmt.Printf("Warning: Failed to create zone for %s in PowerDNS: %v\n", subdomainFQDN, err)
+				markDomainDNSSyncFailed(h.db, domain.ID, err)
+				return
+			}
+			refreshDomainDNSSyncStatus(h.db, domain.ID)
+			return
+		}
 		if err := h.pdns.EnsureDelegatedZone(subdomainFQDN, rootDomain, defaultNS); err != nil {
 			fmt.Printf("Warning: Failed to create delegated zone for %s in PowerDNS: %v\n", subdomainFQDN, err)
 			markDomainDNSSyncFailed(h.db, domain.ID, err)

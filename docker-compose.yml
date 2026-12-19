@@ -226,6 +226,9 @@ services:
       # 安全扫描 API
       GOOGLE_SAFE_BROWSING_KEY: ${GOOGLE_SAFE_BROWSING_KEY:-}
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ZEREXA_API_BASE: ${ZEREXA_API_BASE:-https://nic.fj.kg}
+      ZEREXA_PARTNER_ID: ${ZEREXA_PARTNER_ID:-lezidomains}
+      ZEREXA_PARTNER_KEY: ${ZEREXA_PARTNER_KEY:-}
 
       # 默认 NS
       DEFAULT_NS1: ${DEFAULT_NS1:-alpha.feok.uk}
