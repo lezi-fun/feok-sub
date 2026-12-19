@@ -5,6 +5,7 @@ import { RouteViewport } from '@/components/route-viewport'
 import RouteLoading from '@/components/route-loading'
 import { Providers } from '@/components/providers'
 import { Footer, SiteNavigation } from '@/components/site-shell'
+import { ConfirmHost } from '@/features/confirm'
 import '../features/system.css'
 import '../features/details.css'
 import './globals.css'
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className={`${geist.variable} ${mono.variable}`}>
         <Providers>
           <SiteNavigation />
+          <ConfirmHost />
           <div className="site-content">
             {/* One persistent boundary keeps the previous page visible while the next route streams. */}
             <Suspense fallback={<RouteLoading />}>

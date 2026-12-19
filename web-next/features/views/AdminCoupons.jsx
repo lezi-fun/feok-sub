@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -110,7 +112,7 @@ export default observer(function AdminCoupons(props) {
     showEditModal.value = true
   }
   const confirmDelete = async (coupon) => {
-    if (confirm(t('coupon.deleteConfirm'))) {
+    if (await confirmDialog(t('coupon.deleteConfirm'))) {
       try {
         await axios.delete(`/api/admin/coupons/${coupon.id}`)
         toast.success(t('coupon.deleteSuccess'))

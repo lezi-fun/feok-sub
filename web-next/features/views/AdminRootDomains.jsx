@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { SharedText, useRootPreview } from '@/components/shared-element'
 import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
@@ -108,7 +110,7 @@ export default observer(function AdminRootDomains(props) {
     const domain = dnssecDomain.value
     if (!domain) return
     if (
-      !confirm(
+      !await confirmDialog(
         `Delete ${orphans.value.zones.length} orphan zone(s) under .${domain.domain} from PowerDNS?\n\nThese names have no domain in the database. This cannot be undone.`,
       )
     )
@@ -132,7 +134,7 @@ export default observer(function AdminRootDomains(props) {
   const repairDelegations = async () => {
     const domain = dnssecDomain.value
     if (!domain) return
-    if (!confirm(`Publish NS/DS delegations for all subdomains of .${domain.domain} into its zone?`)) return
+    if (!await confirmDialog(`Publish NS/DS delegations for all subdomains of .${domain.domain} into its zone?`)) return
     dnssecState.value.repairing = true
     try {
       const response = await axios.post(`/api/admin/root-domains/${domain.id}/dnssec/repair`)
@@ -241,7 +243,7 @@ export default observer(function AdminRootDomains(props) {
     }
   }
   const deleteDomain = async (domain) => {
-    if (!confirm(`Are you sure you want to delete .${domain.domain}?\n\nThis cannot be undone.`)) {
+    if (!await confirmDialog(`Are you sure you want to delete .${domain.domain}?\n\nThis cannot be undone.`)) {
       return
     }
     try {
@@ -319,7 +321,7 @@ export default observer(function AdminRootDomains(props) {
     if (!domain) return
     if (dnssecState.value.enabled) {
       if (
-        !confirm(
+        !await confirmDialog(
           `Disable DNSSEC for .${domain.domain}?\n\nRemove the DS record at the registrar FIRST and wait for its TTL to expire. Otherwise .${domain.domain} and every subdomain under it will fail validation.`,
         )
       ) {

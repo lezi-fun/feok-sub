@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
 
@@ -286,7 +288,7 @@ export default observer(function AdminDomains(props) {
     }
   }
   const syncFOSSBilling = async () => {
-    if (!confirm(t('adminDomains.confirmSync'))) {
+    if (!await confirmDialog(t('adminDomains.confirmSync'))) {
       return
     }
     syncing.value = true

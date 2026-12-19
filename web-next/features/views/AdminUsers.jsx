@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { ChoiceSelect } from '@/components/choice-select'
 import { Fragment, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -173,13 +175,13 @@ export default observer(function AdminUsers(props) {
       submitting.value = false
     }
   }
-  const confirmDelete = (user) => {
+  const confirmDelete = async (user) => {
     if (user.is_admin) {
       toast.error(t('adminUsers.cannotDeleteAdmin'))
       return
     }
     if (
-      confirm(
+      await confirmDialog(
         t('adminUsers.confirmDelete', {
           username: user.username,
         }),

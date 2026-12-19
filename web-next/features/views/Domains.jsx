@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { SharedText, useDomainPreview } from '@/components/shared-element'
 import { isLifetime } from '@/lib/api'
 import { LifetimeLabel } from '@/components/lifetime-label'
@@ -395,7 +397,7 @@ export default observer(function Domains(props) {
     if (segOverride.value) return segOverride.value === 'custom'
     return !d.use_default_nameservers
   })
-  const setMode = (mode) => {
+  const setMode = async (mode) => {
     const d = activeDomain.value
     if (!d) return
     if (mode === 'custom') {
@@ -404,7 +406,7 @@ export default observer(function Domains(props) {
     } else if (d.use_default_nameservers) {
       segOverride.value = null
     } else if (
-      confirm(
+      await confirmDialog(
         t('app2.domains.confirmDefaultNS', {
           domain: d.full_domain,
         }),
@@ -709,7 +711,7 @@ export default observer(function Domains(props) {
       return
     }
     if (
-      !confirm(
+      !await confirmDialog(
         t('domains.confirmTransfer', {
           domain: selectedDomain.value.full_domain,
           target: transferTarget.value,

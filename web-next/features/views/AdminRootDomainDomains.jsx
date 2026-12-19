@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { SharedText, usePreview } from '@/components/shared-element'
 import { ChoiceSelect } from '@/components/choice-select'
 import { isLifetime } from '@/lib/api'
@@ -114,7 +116,7 @@ export default observer(function AdminRootDomainDomains(props) {
   })
   const updateDomainStatus = async (domain, status) => {
     const msg = status === 'suspended' ? t('admin.confirmSuspendDomain') : t('admin.confirmActivateDomain')
-    if (!confirm(msg)) return
+    if (!await confirmDialog(msg)) return
     try {
       await axios.put(`/api/admin/domains/${domain.id}/status`, {
         status,
@@ -126,7 +128,7 @@ export default observer(function AdminRootDomainDomains(props) {
     }
   }
   const deleteDomain = async (domain) => {
-    if (!confirm(t('admin.confirmDeleteDomain'))) return
+    if (!await confirmDialog(t('admin.confirmDeleteDomain'))) return
     try {
       await axios.delete(`/api/admin/domains/${domain.id}`)
       toast.success(t('admin.domainDeleted'))
@@ -143,7 +145,7 @@ export default observer(function AdminRootDomainDomains(props) {
   }
   const updateUserStatus = async (user, status) => {
     const msg = status === 'banned' ? t('admin.confirmSuspendUser') : t('admin.confirmActivateUser')
-    if (!confirm(msg)) return
+    if (!await confirmDialog(msg)) return
     try {
       const response = await axios.put(`/api/admin/users/${user.id}/status`, {
         status,

@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { ChoiceSelect } from '@/components/choice-select'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -71,7 +73,7 @@ export default observer(function AdminAnnouncements(props) {
   }
   const confirmDelete = async (announcement) => {
     if (
-      confirm(
+      await confirmDialog(
         t('uiAdmin2.announcements.confirmDelete', {
           title: announcement.title,
         }),

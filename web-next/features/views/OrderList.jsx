@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
@@ -87,7 +89,7 @@ export default observer(function OrderList(props) {
     }
   }
   const cancelOrder = async (order) => {
-    if (!confirm(`Are you sure you want to cancel order #${order.order_number}?`)) {
+    if (!await confirmDialog(`Are you sure you want to cancel order #${order.order_number}?`)) {
       return
     }
     cancelling.value = order.id

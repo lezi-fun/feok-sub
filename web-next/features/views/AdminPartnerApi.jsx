@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmDialog } from '@/features/confirm'
+
 import { observer } from 'mobx-react-lite'
 import { useBox, useMount, useToast } from '@/features/hooks'
 import axios from '../utils/axios'
@@ -46,7 +48,7 @@ export default observer(function AdminPartnerApi() {
   }
 
   const revokeKey = async (key) => {
-    if (!window.confirm(`撤销 key ${key.key_prefix}？立即生效，合作方将无法调用。`)) return
+    if (!await confirmDialog(`撤销 key ${key.key_prefix}？立即生效，合作方将无法调用。`)) return
     busy.value = true
     try {
       await axios.delete(`/api/admin/partner-api/keys/${key.id}`)
