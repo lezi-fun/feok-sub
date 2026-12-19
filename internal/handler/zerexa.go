@@ -2,12 +2,14 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"gorm.io/gorm"
 
 	"opendomain/internal/config"
 	"opendomain/internal/models"
+	"opendomain/pkg/powerdns"
 	"opendomain/pkg/zerexa"
 )
 
@@ -53,4 +55,66 @@ func ensureDomainZone(h interface {
 		return h.EnsureZone(domain.FullDomain, ns)
 	}
 	return h.EnsureDelegatedZone(domain.FullDomain, domain.RootDomain.Domain, ns)
+}
+
+// zerexaOwnerEmail 取域名所有者邮箱（上游接口以邮箱标识账户）。
+func zerexaOwnerEmail(db *gorm.DB, domain *models.Domain) (string, error) {
+	var owner models.User
+	if err := db.First(&owner, domain.UserID).Error; err != nil {
+		return "", err
+	}
+	return owner.Email, nil
+}
+
+// zerexaDeleteUpstream 删除上游域名释放名字；未配置 key 时报错不静默。
+func zerexaDeleteUpstream(db *gorm.DB, cfg *config.Config, domain *models.Domain) error {
+	if !isZerexaRoot(domain.RootDomain) {
+		return nil
+	}
+	email, err := zerexaOwnerEmail(db, domain)
+	if err != nil {
+		return fmt.Errorf("zerexa delete %s: load owner: %w", domain.FullDomain, err)
+	}
+	if err := zerexaClient(cfg).Delete(context.Background(), email, domain.FullDomain); err != nil {
+		return fmt.Errorf("zerexa delete %s: %w", domain.FullDomain, err)
+	}
+	return nil
+}
+
+// zerexaSetSuspended 合作域名真停解析/恢复：
+//   - 默认 NS：child zone 全部记录 disabled（委派在上游不动），恢复启用。
+//   - 自定义 NS：suspend 时把上游委派切回 feok 默认 NS 并停 child zone
+//     （本地 Nameservers 字段保留原自定义列表）；恢复时切回原列表。
+func zerexaSetSuspended(db *gorm.DB, cfg *config.Config, pdns *powerdns.Client, domain *models.Domain, suspended bool) error {
+	if !isZerexaRoot(domain.RootDomain) {
+		return nil
+	}
+	defaultNS := cfg.DNS.DefaultNameservers()
+	if domain.UseDefaultNameservers {
+		if err := pdns.EnsureZone(domain.FullDomain, defaultNS); err != nil {
+			return err
+		}
+		return pdns.SetChildZoneSuspended(domain.FullDomain, suspended)
+	}
+	email, err := zerexaOwnerEmail(db, domain)
+	if err != nil {
+		return err
+	}
+	if suspended {
+		if err := pdns.EnsureZone(domain.FullDomain, defaultNS); err != nil {
+			return err
+		}
+		if err := pdns.SetChildZoneSuspended(domain.FullDomain, true); err != nil {
+			return err
+		}
+		return zerexaClient(cfg).UpdateNameservers(context.Background(), email, domain.FullDomain, defaultNS)
+	}
+	var custom []string
+	if err := json.Unmarshal([]byte(domain.Nameservers), &custom); err != nil || len(custom) == 0 {
+		custom = defaultNS
+	}
+	if err := zerexaClient(cfg).UpdateNameservers(context.Background(), email, domain.FullDomain, custom); err != nil {
+		return err
+	}
+	return pdns.SetChildZoneSuspended(domain.FullDomain, false)
 }

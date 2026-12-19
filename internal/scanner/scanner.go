@@ -20,6 +20,7 @@ import (
 	"opendomain/internal/services"
 	"opendomain/pkg/powerdns"
 	"opendomain/pkg/timeutil"
+	"opendomain/pkg/zerexa"
 )
 
 type Scanner struct {
@@ -211,7 +212,9 @@ func strPtr(s string) *string {
 
 // deleteAbuseRecordsForDomain 删除滥用域名的所有 DNS 记录和 NS/Zone 记录
 // 同时清理 PowerDNS 中的 zone 或 NS 条目
-func (s *Scanner) deleteAbuseRecordsForDomain(domain *models.Domain) error {
+// final=true 为域名最终删除（调上游 delete 释放名字）；false 为 abuse
+// 即时处置（合作域名只停解析，可逆，不释放名字）。
+func (s *Scanner) deleteAbuseRecordsForDomain(domain *models.Domain, final bool) error {
 	// 确保加载了 RootDomain
 	if domain.RootDomain == nil {
 		var rd models.RootDomain
@@ -219,6 +222,13 @@ func (s *Scanner) deleteAbuseRecordsForDomain(domain *models.Domain) error {
 			return fmt.Errorf("failed to load root domain: %w", err)
 		}
 		domain.RootDomain = &rd
+	}
+
+	if domain.RootDomain.Provider == "zerexa" && !final {
+		if err := s.db.Where("domain_id = ?", domain.ID).Delete(&models.DNSRecord{}).Error; err != nil {
+			return fmt.Errorf("failed to delete DNS records from database: %w", err)
+		}
+		return s.setPartnerResolutionSuspended(domain, true)
 	}
 
 	subdomainFQDN := domain.FullDomain
@@ -239,15 +249,19 @@ func (s *Scanner) deleteAbuseRecordsForDomain(domain *models.Domain) error {
 
 	// Always remove DS and NS from the signed parent. A child zone is not a
 	// replacement for an explicit parent delegation.
-	// 合作方后缀父区不在我们手里，跳过父区操作（上游删除另行处理）。
-	if domain.RootDomain.Provider != "zerexa" {
+	// 合作方后缀：调上游 delete 释放名字（父区不在我们手里）。
+	if domain.RootDomain.Provider == "zerexa" {
+		if err := s.deletePartnerUpstream(domain); err != nil {
+			return err
+		}
+	} else {
 		if err := s.pdns.RemoveDelegation(rootDomain, subdomainFQDN); err != nil {
 			return fmt.Errorf("failed to remove delegation for abused domain: %w", err)
 		}
 	}
 
-	// 清理 PowerDNS 中的 child zone
-	if domain.UseDefaultNameservers {
+	// 清理 PowerDNS 中的 child zone（合作域名 suspend 时可能建过 zone，一并删）
+	if domain.UseDefaultNameservers || domain.RootDomain.Provider == "zerexa" {
 		if err := s.pdns.DeleteZone(subdomainFQDN); err != nil {
 			if !strings.Contains(err.Error(), "not found") && !strings.Contains(err.Error(), "Could not find") {
 				fmt.Printf("[WARNING] Failed to delete zone for abused domain %s: %v\n", subdomainFQDN, err)
@@ -1251,7 +1265,7 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 		if domain.SuspendedAt != nil {
 			daysSinceAbuse := int(now.Sub(*domain.SuspendedAt).Hours() / 24)
 			if daysSinceAbuse >= 30 {
-				if err := s.deleteAbuseRecordsForDomain(&domain); err != nil {
+				if err := s.deleteAbuseRecordsForDomain(&domain, true); err != nil {
 					fmt.Printf("[ERROR] Failed to clean PowerDNS for deleted abuse domain %s: %v\n", domain.FullDomain, err)
 				}
 				s.db.Delete(&domain)
@@ -1331,8 +1345,8 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 			domain.SuspendReason = &reasonText
 			s.db.Save(&domain)
 
-			// 立即删除所有 DNS 记录和 NS/Zone
-			if err := s.deleteAbuseRecordsForDomain(&domain); err != nil {
+			// 立即删除所有 DNS 记录和 NS/Zone（合作域名只停解析）
+			if err := s.deleteAbuseRecordsForDomain(&domain, false); err != nil {
 				fmt.Printf("[ERROR] Failed to delete records for abused domain %s: %v\n", domain.FullDomain, err)
 			}
 
@@ -1381,7 +1395,7 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 
 			if daysSinceFailure >= 30 {
 				// 删除域名（先清理 PowerDNS，避免留下孤儿 zone/委派）
-				if err := s.deleteAbuseRecordsForDomain(&domain); err != nil {
+				if err := s.deleteAbuseRecordsForDomain(&domain, true); err != nil {
 					fmt.Printf("[ERROR] Failed to clean PowerDNS for deleted domain %s: %v\n", domain.FullDomain, err)
 				}
 				s.db.Delete(&domain)
@@ -1460,7 +1474,7 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 			days := int(now.Sub(*domain.FirstSSLFailedAt).Hours() / 24)
 			switch sslCountdownAction(days, domain.Status == "suspended") {
 			case "delete":
-				if err := s.deleteAbuseRecordsForDomain(&domain); err != nil {
+				if err := s.deleteAbuseRecordsForDomain(&domain, true); err != nil {
 					fmt.Printf("[ERROR] Failed to clean PowerDNS for deleted SSL-invalid domain %s: %v\n", domain.FullDomain, err)
 				}
 				s.db.Delete(&domain)
@@ -1512,6 +1526,65 @@ func (s *Scanner) handleAutoActions(domainID uint, safeBrowsingStatus, virusTota
 	}
 }
 
+func (s *Scanner) partnerClient() *zerexa.Client {
+	return zerexa.New(s.cfg.Zerexa.BaseURL, s.cfg.Zerexa.PartnerID, s.cfg.Zerexa.APIKey)
+}
+
+func (s *Scanner) partnerOwnerEmail(domain *models.Domain) (string, error) {
+	var owner models.User
+	if err := s.db.First(&owner, domain.UserID).Error; err != nil {
+		return "", err
+	}
+	return owner.Email, nil
+}
+
+// deletePartnerUpstream 调 Zerexa delete 释放合作域名名字。
+func (s *Scanner) deletePartnerUpstream(domain *models.Domain) error {
+	email, err := s.partnerOwnerEmail(domain)
+	if err != nil {
+		return fmt.Errorf("zerexa delete %s: load owner: %w", domain.FullDomain, err)
+	}
+	if err := s.partnerClient().Delete(context.Background(), email, domain.FullDomain); err != nil {
+		return fmt.Errorf("zerexa delete %s: %w", domain.FullDomain, err)
+	}
+	fmt.Printf("[INFO] Deleted partner domain %s upstream\n", domain.FullDomain)
+	return nil
+}
+
+// setPartnerResolutionSuspended 合作域名真停解析/恢复（与 handler 同逻辑）：
+// 默认 NS 停 child zone 记录；自定义 NS suspend 时上游委派切回 feok
+// 默认 NS 并停 zone，恢复时切回本地保存的自定义列表。
+func (s *Scanner) setPartnerResolutionSuspended(domain *models.Domain, suspended bool) error {
+	defaultNS := s.cfg.DNS.DefaultNameservers()
+	if domain.UseDefaultNameservers {
+		if err := s.pdns.EnsureZone(domain.FullDomain, defaultNS); err != nil {
+			return err
+		}
+		return s.pdns.SetChildZoneSuspended(domain.FullDomain, suspended)
+	}
+	email, err := s.partnerOwnerEmail(domain)
+	if err != nil {
+		return err
+	}
+	if suspended {
+		if err := s.pdns.EnsureZone(domain.FullDomain, defaultNS); err != nil {
+			return err
+		}
+		if err := s.pdns.SetChildZoneSuspended(domain.FullDomain, true); err != nil {
+			return err
+		}
+		return s.partnerClient().UpdateNameservers(context.Background(), email, domain.FullDomain, defaultNS)
+	}
+	var custom []string
+	if err := json.Unmarshal([]byte(domain.Nameservers), &custom); err != nil || len(custom) == 0 {
+		custom = defaultNS
+	}
+	if err := s.partnerClient().UpdateNameservers(context.Background(), email, domain.FullDomain, custom); err != nil {
+		return err
+	}
+	return s.pdns.SetChildZoneSuspended(domain.FullDomain, false)
+}
+
 // setResolutionSuspended 在 PowerDNS 中停止/恢复域名解析
 func (s *Scanner) setResolutionSuspended(domain *models.Domain, suspended bool) {
 	if domain.RootDomain == nil {
@@ -1519,7 +1592,12 @@ func (s *Scanner) setResolutionSuspended(domain *models.Domain, suspended bool) 
 		return
 	}
 	if domain.RootDomain.Provider == "zerexa" {
-		fmt.Printf("[INFO] Skip resolution suspend for partner domain %s (parent zone upstream)\n", domain.FullDomain)
+		if err := s.setPartnerResolutionSuspended(domain, suspended); err != nil {
+			fmt.Printf("[ERROR] Failed to %s partner resolution for %s: %v\n",
+				map[bool]string{true: "suspend", false: "restore"}[suspended], domain.FullDomain, err)
+			return
+		}
+		fmt.Printf("[INFO] Partner resolution %s for %s\n", map[bool]string{true: "suspended", false: "restored"}[suspended], domain.FullDomain)
 		return
 	}
 	if err := s.pdns.SetDomainSuspended(domain.RootDomain.Domain, domain.FullDomain, suspended); err != nil {

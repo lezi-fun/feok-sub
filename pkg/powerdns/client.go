@@ -870,6 +870,31 @@ func (c *Client) SetDomainSuspended(parentZone, childDomain string, suspended bo
 	return nil
 }
 
+// SetChildZoneSuspended toggles every record in a child zone except SOA and
+// apex NS (partner domains whose parent zone is upstream: delegation stays,
+// the child answers NODATA while suspended). Reversible.
+func (c *Client) SetChildZoneSuspended(childDomain string, suspended bool) error {
+	childName := ensureTrailingDot(strings.ToLower(childDomain))
+	child, err := c.GetZone(childDomain)
+	if err != nil {
+		return fmt.Errorf("failed to read child zone %s: %w", childDomain, err)
+	}
+	var targets []RRset
+	for _, rrset := range child.RRsets {
+		if rrset.Type == "SOA" {
+			continue
+		}
+		if rrset.Type == "NS" && strings.EqualFold(rrset.Name, childName) {
+			continue
+		}
+		targets = append(targets, rrset)
+	}
+	if err := c.toggleRRsets(childName, targets, suspended); err != nil {
+		return fmt.Errorf("failed to update child zone %s: %w", childDomain, err)
+	}
+	return nil
+}
+
 // RemoveDelegations deletes the NS and DS RRsets of many children from the
 // parent zone in batches and rectifies the parent once.
 func (c *Client) RemoveDelegations(parentZone string, children []string) error {

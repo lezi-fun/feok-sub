@@ -2545,7 +2545,13 @@ func (h *DomainHandler) AdminUpdateDomainStatus(c *gin.Context) {
 	if domain.RootDomain != nil {
 		suspended := req.Status == "suspended"
 		go func() {
-			if err := h.pdns.SetDomainSuspended(domain.RootDomain.Domain, domain.FullDomain, suspended); err != nil {
+			var err error
+			if isZerexaRoot(domain.RootDomain) {
+				err = zerexaSetSuspended(h.db, h.cfg, h.pdns, &domain, suspended)
+			} else {
+				err = h.pdns.SetDomainSuspended(domain.RootDomain.Domain, domain.FullDomain, suspended)
+			}
+			if err != nil {
 				fmt.Printf("Warning: Failed to %s resolution in PowerDNS for %s: %v\n",
 					map[bool]string{true: "suspend", false: "restore"}[suspended], domain.FullDomain, err)
 			}
@@ -2580,13 +2586,24 @@ func (h *DomainHandler) deleteAllDNSRecordsForDomain(db *gorm.DB, domain *models
 	// Delegation and zone cleanup must run even when the domain has no user
 	// records. Otherwise empty/stale zones and orphaned DS records accumulate.
 	if domain.RootDomain != nil {
-		if err := h.pdns.RemoveDelegation(domain.RootDomain.Domain, domain.FullDomain); err != nil {
-			return fmt.Errorf("failed to remove DNS delegation: %w", err)
-		}
-		if domain.UseDefaultNameservers {
+		if isZerexaRoot(domain.RootDomain) {
+			// 合作后缀：调上游 delete 释放名字，再删本地 child zone。
+			if err := zerexaDeleteUpstream(h.db, h.cfg, domain); err != nil {
+				return err
+			}
 			if err := h.pdns.DeleteZone(domain.FullDomain); err != nil &&
 				!strings.Contains(err.Error(), "not found") && !strings.Contains(err.Error(), "Could not find") {
 				return fmt.Errorf("failed to delete child DNS zone: %w", err)
+			}
+		} else {
+			if err := h.pdns.RemoveDelegation(domain.RootDomain.Domain, domain.FullDomain); err != nil {
+				return fmt.Errorf("failed to remove DNS delegation: %w", err)
+			}
+			if domain.UseDefaultNameservers {
+				if err := h.pdns.DeleteZone(domain.FullDomain); err != nil &&
+					!strings.Contains(err.Error(), "not found") && !strings.Contains(err.Error(), "Could not find") {
+					return fmt.Errorf("failed to delete child DNS zone: %w", err)
+				}
 			}
 		}
 	}
